@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from cartesian import CartesianGrid, CartesianIBNS, Cylinder
+from mesh2d import report_to_case, structured_cylinder_box
 from control import (add_control_args, clear_stale_commands, control_from_args,
                      maybe_resume, save_checkpoint)
 from cylinder import LITERATURE, pulse, stats
@@ -181,12 +182,14 @@ def main():
     results = []
     for dom in args.domain:
         Lu, Ld, H = DOMAINS[dom] if dom in DOMAINS else map(float, dom.split(','))
-        g = CartesianGrid.for_cylinder(Lu, Ld, H, h=args.h)
+        mesh = structured_cylinder_box(Lu, Ld, H, h=args.h, name=f'cilindro_ret_{dom}_h{args.h:.4g}')
+        g = CartesianGrid(mesh)
         tag = f'{dom}' if dom in DOMAINS else f'{Lu:g}_{Ld:g}_{H:g}'
         case = CaseDir(OUT, f'cilindro_ret_Re{args.Re:g}_{tag}_h{args.h:.4g}')
         print(f'\n=== Cilindro Re = {args.Re:g}, domínio {tag}: {g.describe()} ===', flush=True)
         plot_domain(g, case.dominio)                 # domínio e malha ANTES de simular
         plot_mesh(g, case.malha)
+        report_to_case(mesh, case.root)              # nós, elementos, OQ e dissimetria
         case.announce()
         if args.mesh_only:
             continue

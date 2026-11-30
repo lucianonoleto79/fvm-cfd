@@ -162,6 +162,45 @@ class Mesh2D:
         return cls(d['nodes'], [r[r >= 0] for r in d['cells']], name=name)
 
 
+class StructuredMesh2D(Mesh2D):
+    """Malha estruturada de quadriláteros com a topologia i x j preservada.
+
+    kind = 'cartesiana'  eixos 1D xf (nx+1), yf (ny+1): produto tensorial (retângulos)
+           'polar'       rf (nr+1) e NT divisões angulares uniformes (malha O, periódica em θ)
+           'curvilinea'  só os nós X, Y (interpolação transfinita)
+    É o formato que os solvers de malha desencontrada (cavity, polar, cartesian, cylinder2d,
+    paranoa) recebem: eles leem daqui as coordenadas e não geram malha própria.
+    """
+
+    def __init__(self, X, Y, kind, periodic_j=False, name='malha', **axes):
+        ni, nj = X.shape[0] - 1, X.shape[1] - (0 if periodic_j else 1)
+        super().__init__(np.c_[X.ravel(), Y.ravel()], _quads_from_grid(ni, nj, periodic_j), name=name)
+        self.kind, self.X, self.Y, self.shape = kind, X, Y, (ni, nj)
+        for k, v in axes.items():
+            setattr(self, k, v)
+
+    @property
+    def uniform(self):
+        """Cartesiana com espaçamento único h nas duas direções (células quadradas iguais)."""
+        if self.kind != 'cartesiana':
+            return False
+        d = np.r_[np.diff(self.xf), np.diff(self.yf)]
+        return bool(np.allclose(d, d[0], rtol=1e-9, atol=0))
+
+
+def require_structured(mesh, kind='cartesiana', uniform=False, who='este solver'):
+    """Garante que `mesh` veio do gerador como malha estruturada do tipo pedido."""
+    if not isinstance(mesh, StructuredMesh2D):
+        raise TypeError(f'{who} usa malha estruturada (arranjo desencontrado): gere-a com mesh2d '
+                        '(structured_rect, structured_axes, uniform_rect, structured_cylinder_box '
+                        'ou structured_ogrid); malhas não-estruturadas ou trianguladas não são aceitas')
+    if mesh.kind != kind:
+        raise ValueError(f"{who} precisa de malha '{kind}', recebeu '{mesh.kind}'")
+    if uniform and not mesh.uniform:
+        raise ValueError(f'{who} precisa de malha cartesiana uniforme com células quadradas')
+    return mesh
+
+
 def _signed_area(P):
     x, y = P[:, 0], P[:, 1]
     return 0.5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
@@ -336,18 +375,74 @@ def _split_quads(Q):
     return np.r_[t1, t2]
 
 
-def _from_grid(X, Y, triangulate=False, periodic_j=False, name='malha'):
+def _from_grid(X, Y, triangulate=False, periodic_j=False, name='malha', kind='curvilinea', **axes):
+    """Quads da grade de nós X, Y -> StructuredMesh2D; com triangulate, Mesh2D de triângulos
+    (perde a estrutura i x j e não serve aos solvers de malha desencontrada)."""
+    if not triangulate:
+        return StructuredMesh2D(X, Y, kind, periodic_j, name=name, **axes)
     ni, nj = X.shape[0] - 1, X.shape[1] - (0 if periodic_j else 1)
-    Q = _quads_from_grid(ni, nj, periodic_j)
-    cells = _split_quads(Q) if triangulate else Q
-    return Mesh2D(np.c_[X.ravel(), Y.ravel()], cells, name=name)
+    return Mesh2D(np.c_[X.ravel(), Y.ravel()], _split_quads(_quads_from_grid(ni, nj, periodic_j)), name=name)
+
+
+def structured_axes(xf, yf, triangulate=False, name='cartesiana', **extra):
+    """Malha cartesiana (produto tensorial) com faces xf em x e yf em y."""
+    xf, yf = np.asarray(xf, dtype=float), np.asarray(yf, dtype=float)
+    if np.any(np.diff(xf) <= 0) or np.any(np.diff(yf) <= 0):
+        raise ValueError('as faces xf e yf devem ser estritamente crescentes')
+    X, Y = np.meshgrid(xf, yf, indexing='ij')
+    return _from_grid(X, Y, triangulate, name=name, kind='cartesiana', xf=xf, yf=yf, **extra)
 
 
 def structured_rect(x0=0.0, x1=1.0, y0=0.0, y1=1.0, nx=20, ny=20, gx=1.0, gy=1.0,
                     triangulate=False, name='retangulo'):
     """Retângulo [x0,x1]x[y0,y1] com nx x ny quads; gx, gy = razão geométrica entre células."""
-    X, Y = np.meshgrid(stretched(x0, x1, nx, gx), stretched(y0, y1, ny, gy), indexing='ij')
-    return _from_grid(X, Y, triangulate, name=name)
+    return structured_axes(stretched(x0, x1, nx, gx), stretched(y0, y1, ny, gy), triangulate, name=name)
+
+
+def uniform_rect(x0, y0, h, nx, ny, name='uniforme', **extra):
+    """Malha cartesiana uniforme de passo h a partir de (x0, y0): faces x0 + i h, y0 + j h
+    (mesma aritmética dos solvers de malha uniforme, para resultados idênticos)."""
+    return structured_axes(x0 + np.arange(nx + 1) * h, y0 + np.arange(ny + 1) * h, name=name,
+                           h=h, x0=x0, y0=y0, **extra)
+
+
+# ---- eixo esticado em volta de um corpo (núcleo uniforme + crescimento geométrico)
+def _grow(start, end, d0, growth, hmax, wake=None):
+    """Faces de `start` até `end` (end > start), espaçamento crescendo de d0.
+    wake = (x_fim, h_esteira, crescimento): até x_fim o espaçamento não passa de h_esteira."""
+    f, d, faces = start, d0, []
+    while True:
+        if wake is not None and f < wake[0]:
+            d = min(d * wake[2], wake[1])
+        else:
+            d = min(d * growth, hmax)
+        f += d
+        if f >= end - 1e-12:
+            break
+        faces.append(f)
+    faces.append(end)
+    if len(faces) >= 2 and (faces[-1] - faces[-2]) < 0.5 * (faces[-2] - (faces[-3] if len(faces) > 2 else start)):
+        faces.pop(-2)                                  # última célula pequena demais: funde
+    return faces
+
+
+def cartesian_axis(lo, hi, core=(-1.5, 1.5), h=0.025, growth=1.05, hmax=1.0, wake=None):
+    """Faces de lo a hi: núcleo uniforme de passo h em `core`, crescimento geométrico até os
+    contornos (limitado a hmax) e, opcionalmente, refino de esteira à direita."""
+    n = int(round((core[1] - core[0]) / h))
+    mid = list(np.linspace(core[0], core[1], n + 1))
+    right = _grow(core[1], hi, h, growth, hmax, wake)
+    left = [-x for x in _grow(-core[0], -lo, h, growth, hmax)]
+    return np.array(left[::-1] + mid + right)
+
+
+def structured_cylinder_box(Lu=20, Ld=40, H=20, h=0.025, core=1.5, growth=1.05, hmax=1.0,
+                            wake=(12.0, 0.1, 1.02), name='cilindro_retangular'):
+    """Domínio [-Lu, Ld] x [-H, H] (em D) para cilindro de diâmetro 1 na origem: núcleo
+    uniforme h em [-core, core]², refino na esteira e crescimento até os contornos."""
+    return structured_axes(cartesian_axis(-Lu, Ld, (-core, core), h, growth, hmax, wake),
+                           cartesian_axis(-H, H, (-core, core), h, growth, hmax),
+                           name=name, Lu=Lu, Ld=Ld, H=H, h=h)
 
 
 def structured_tfi(bottom, right, top, left, triangulate=False, name='tfi'):
@@ -367,7 +462,7 @@ def structured_tfi(bottom, right, top, left, triangulate=False, name='tfi'):
     Lp, Rp = L[None, :, :], R[None, :, :]
     P = ((1 - et) * Bp + et * Tp + (1 - xi) * Lp + xi * Rp
          - ((1 - xi) * (1 - et) * B[0] + xi * (1 - et) * B[-1] + (1 - xi) * et * T[0] + xi * et * T[-1]))
-    return _from_grid(P[..., 0], P[..., 1], triangulate, name=name)
+    return _from_grid(P[..., 0], P[..., 1], triangulate, name=name, kind='curvilinea')
 
 
 def _arclength(C):
@@ -376,16 +471,19 @@ def _arclength(C):
 
 
 def structured_ogrid(R0=0.5, Rout=10.0, nr=None, nt=128, aspect=0.7, triangulate=False, name='ogrid'):
-    """Malha O em volta do cilindro de raio R0: nt divisões angulares e nr radiais com
-    espaçamento logarítmico r_k = R0 (Rout/R0)^(k/nr), como PolarGrid (polar.py); sem nr,
-    usa a mesma regra de PolarGrid (razão de aspecto `aspect` das células)."""
+    """Malha O em volta do cilindro de raio R0: nt divisões angulares uniformes e nr radiais
+    com espaçamento logarítmico r_k = R0 exp(k ln(Rout/R0)/nr) (células semelhantes); sem nr,
+    nr vem da razão de aspecto `aspect` = Δr/(r Δθ) das células. É a malha do solver polar
+    (polar.PolarGrid lê rf e NT daqui)."""
     dth = 2 * np.pi / nt
     if nr is None:
         nr = int(np.ceil(np.log(Rout / R0) / (aspect * dth)))
-    r = R0 * np.exp(np.log(Rout / R0) * np.arange(nr + 1) / nr)
+    dxi = np.log(Rout / R0) / nr
+    rf = R0 * np.exp(dxi * np.arange(nr + 1))
     th = np.arange(nt) * dth
-    Rg, Tg = np.meshgrid(r, th, indexing='ij')
-    return _from_grid(Rg * np.cos(Tg), Rg * np.sin(Tg), triangulate, periodic_j=True, name=name)
+    Rg, Tg = np.meshgrid(rf, th, indexing='ij')
+    return _from_grid(Rg * np.cos(Tg), Rg * np.sin(Tg), triangulate, periodic_j=True, name=name,
+                      kind='polar', rf=rf, NT=nt, NR=nr, R0=R0, Rout=Rout)
 
 
 # ======================================================================= não-estruturada
@@ -521,6 +619,31 @@ def plot_quality(mesh, rep, q, path):
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def report_to_case(mesh, root, plot=True, oq_variant='slide', active=None, active_label='ativas'):
+    """Relatório de qualidade da malha de um caso de simulação: imprime nós, elementos,
+    qualidade ortogonal e dissimetria e grava malha.json e qualidade.png na pasta do caso.
+    active: máscara (por célula, na ordem da malha) das células que o solver de fato usa
+    (ex.: células molhadas do lago); entra no relatório como elementos/nós ativos."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    rep, q = quality_report(mesh, oq_variant)
+    print(format_report(rep), flush=True)
+    if active is not None:
+        active = np.asarray(active, dtype=bool).ravel()
+        nos = np.unique(np.concatenate([mesh.cells[i] for i in np.flatnonzero(active)]))
+        rep['elementos_ativos'] = {'descricao': active_label, 'elementos': int(active.sum()), 'nos': int(len(nos))}
+        print(f'  células {active_label}: {int(active.sum())} elementos, {len(nos)} nós', flush=True)
+    with open(root / 'malha.json', 'w', encoding='utf-8') as f:
+        json.dump(rep, f, ensure_ascii=False, indent=2)
+    if plot:
+        import matplotlib
+        matplotlib.use('Agg')
+        plot_quality(mesh, rep, q, root / 'qualidade.png')
+    print(f'  qualidade da malha: {root / "malha.json"}' + (f', {root / "qualidade.png"}' if plot else ''),
+          flush=True)
+    return rep
 
 
 # ======================================================================= CLI

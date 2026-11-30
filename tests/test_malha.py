@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from mesh2d import (OQ_CLASSES, SKEW_CLASSES, Mesh2D, circle, classify, main, orthogonal_quality,
-                    quality_report, rectangle, skewness, skewness_equivolume, structured_ogrid,
-                    structured_rect, structured_tfi, unstructured)
+                    quality_report, rectangle, skewness, skewness_equivolume, structured_cylinder_box,
+                    structured_ogrid, structured_rect, structured_tfi, unstructured)
 
 
 def test_retangulo_uniforme_ideal():
@@ -117,3 +117,36 @@ def test_variante_ansys_em_triangulos():
     assert orthogonal_quality(m, 'ansys')[0] <= 1 - skewness_equivolume(m)[0] + 1e-12
     q = structured_rect(nx=3, ny=3)
     assert np.allclose(orthogonal_quality(q, 'ansys'), orthogonal_quality(q))
+
+
+def test_solvers_aceitam_so_malha_estruturada_do_gerador():
+    from cartesian import CartesianGrid
+    from cavity import CavitySolver, cavity_mesh
+    from cylinder2d import Cylinder2D
+    from polar import PolarGrid
+    tri = structured_rect(0, 1, 0, 1, 8, 8, triangulate=True)
+    nao = unstructured(rectangle(0, 1, 0, 1), h=0.2)
+    for build in (lambda m: CavitySolver(m), PolarGrid, CartesianGrid, lambda m: Cylinder2D(m)):
+        for m in (tri, nao):
+            with pytest.raises(TypeError):
+                build(m)
+    with pytest.raises(ValueError):                    # O-grid não serve ao solver cartesiano
+        CartesianGrid(structured_ogrid(0.5, 5.0, nt=16))
+    with pytest.raises(ValueError):                    # cavidade exige malha uniforme
+        CavitySolver(structured_rect(0, 1, 0, 1, 8, 8, gx=1.1))
+    with pytest.raises(ValueError):
+        PolarGrid(cavity_mesh(8))
+
+
+def test_ogrid_do_gerador_tem_as_metricas_do_solver_polar():
+    from polar import PolarGrid
+    m = structured_ogrid(R0=0.5, Rout=40, nt=128, aspect=0.7)
+    g = PolarGrid(m)
+    assert g.NR == m.NR and g.NT == 128 and np.array_equal(g.rf, m.rf)
+    assert m.n_cells == g.cells and np.allclose(np.hypot(*m.nodes.T).max(), 40)
+
+
+def test_relatorio_na_pasta_do_caso(tmp_path):
+    from mesh2d import report_to_case
+    rep = report_to_case(structured_cylinder_box(4, 8, 4, h=0.2), tmp_path, plot=False)
+    assert (tmp_path / 'malha.json').exists() and rep['elementos'] > 0

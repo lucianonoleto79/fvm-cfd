@@ -2,6 +2,7 @@
 import numpy as np
 
 from cartesian import Annulus, CartesianGrid, CartesianIBNS, Cylinder
+from mesh2d import structured_axes, structured_cylinder_box
 from control import RunControl, load_checkpoint
 from cylinder import pulse
 from monitor import ConvergenceMonitor
@@ -14,7 +15,7 @@ def quiet():
 def couette_ib(n):
     R0, R1 = 0.5, 1.0
     f = np.linspace(-1.2, 1.2, n + 1)
-    g = CartesianGrid(f, f)
+    g = CartesianGrid(structured_axes(f, f))
     s = CartesianIBNS(g, Annulus(R0, R1, 1.0), Re=10, dt=0.01, outer='closed', box=None)
     s.run(800, monitor=quiet())
     A = R0 / (R0 ** 2 - R1 ** 2)
@@ -36,8 +37,8 @@ def test_fronteira_imersa_taylor_couette_converge():
 
 
 def test_malha_mesma_perto_do_corpo():
-    a = CartesianGrid.for_cylinder(10, 20, 10)
-    b = CartesianGrid.for_cylinder(40, 80, 40)
+    a = CartesianGrid(structured_cylinder_box(10, 20, 10))
+    b = CartesianGrid(structured_cylinder_box(40, 80, 40))
     na, nb = (np.abs(a.xf) <= 9.5), (np.abs(b.xf) <= 9.5)
     np.testing.assert_allclose(a.xf[na], b.xf[nb])     # domínio maior só acrescenta células externas
     np.testing.assert_allclose(a.yf[np.abs(a.yf) <= 9], b.yf[np.abs(b.yf) <= 9])
@@ -46,7 +47,7 @@ def test_malha_mesma_perto_do_corpo():
 
 def test_retangular_retomada_exata(tmp_path):
     def new():
-        return CartesianIBNS(CartesianGrid.for_cylinder(5, 8, 4, h=0.1, core=1.5), Cylinder(0.5, pulse), Re=100)
+        return CartesianIBNS(CartesianGrid(structured_cylinder_box(5, 8, 4, h=0.1, core=1.5)), Cylinder(0.5, pulse), Re=100)
     ref = new(); ref.run(40, monitor=quiet())
     a = new()
     a.run(20, monitor=quiet(), control=RunControl(tmp_path / 'ck.npz', 0, None, keyboard=False, verbose=False))
@@ -57,7 +58,7 @@ def test_retangular_retomada_exata(tmp_path):
 
 
 def test_retangular_simetrico_sem_perturbacao():
-    s = CartesianIBNS(CartesianGrid.for_cylinder(5, 8, 4, h=0.1, core=1.5), Cylinder(0.5), Re=100)
+    s = CartesianIBNS(CartesianGrid(structured_cylinder_box(5, 8, 4, h=0.1, core=1.5)), Cylinder(0.5), Re=100)
     s.run(60, monitor=quiet())
     cd, cl = s.history[-1][1:]
     assert abs(cl) < 1e-8 and 0.8 < cd < 3.0

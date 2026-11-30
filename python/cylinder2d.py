@@ -7,7 +7,8 @@ Equações (adimensionais, rho = 1, U = D = 1, nu = 1/Re):
 
 Método:
   - Volumes finitos em malha cartesiana uniforme DESENCONTRADA (como cavity.py):
-    p no centro das células, u nas faces verticais, v nas horizontais.
+    p no centro das células, u nas faces verticais, v nas horizontais. A malha vem do
+    gerador do repositório (mesh2d.uniform_rect, via cylinder2d_mesh(h, domain)).
   - Passo fracionado (projeção incremental, Kim & Moin 1985 / Van Kan 1986):
       1. u* = u^n + dt [ AB2(-conv + visc) - grad p^n ]      (explícito)
       2. fronteira imersa: u** = (1 - alpha) u*,  f = (u** - u*)/dt
@@ -53,6 +54,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from casefiles import CaseDir, study_dir
+from mesh2d import report_to_case, require_structured, uniform_rect
 import scipy.sparse.linalg as spla
 from scipy.fft import dct, idct
 from scipy.ndimage import map_coordinates
@@ -136,14 +138,23 @@ class PoissonDCT:
         return (sp.kron(lap1(nx, True), sp.eye(ny)) + sp.kron(sp.eye(nx), lap1(ny, False))) / h ** 2
 
 
+def cylinder2d_mesh(h=0.04, domain=(-6.0, 16.0, -7.0, 7.0)):
+    """Malha do cilindro pelo gerador: uniforme, células quadradas de lado ~h; nx = (x1-x0)/h
+    arredondado, h ajustado para fechar em x e y1 ajustado para ny h."""
+    x0, x1, y0, y1 = domain
+    nx, ny = int(round((x1 - x0) / h)), int(round((y1 - y0) / h))
+    h = (x1 - x0) / nx
+    return uniform_rect(x0, y0, h, nx, ny, name=f'cilindro_mac_h{h:.4g}', domain=(x0, x1, y0, y0 + ny * h))
+
+
 class Cylinder2D:
-    def __init__(self, Re=100.0, h=0.04, domain=(-6.0, 16.0, -7.0, 7.0), cfl=0.4, dt=None,
-                 scheme='quick', perturbation=0.05, t_mean=None):
-        x0, x1, y0, y1 = domain
-        self.nx, self.ny = int(round((x1 - x0) / h)), int(round((y1 - y0) / h))
-        self.h = h = (x1 - x0) / self.nx
-        y1 = y0 + self.ny * h
-        self.domain = (x0, x1, y0, y1)
+    def __init__(self, mesh, Re=100.0, cfl=0.4, dt=None, scheme='quick', perturbation=0.05, t_mean=None):
+        require_structured(mesh, 'cartesiana', uniform=True, who='Cylinder2D')
+        self.mesh = mesh
+        self.nx, self.ny = mesh.shape
+        self.h = h = mesh.h
+        x0, y0 = mesh.x0, mesh.y0
+        self.domain = getattr(mesh, 'domain', (x0, mesh.xf[-1], y0, mesh.yf[-1]))
         self.Re, self.nu, self.U, self.R = Re, 1.0 / Re, 1.0, 0.5
         self.scheme = scheme
         # passo de tempo: CFL convectivo (u_max ~ 1,6 U) e limite da difusão
@@ -405,7 +416,9 @@ def main():
             if args.replot:
                 finish_case(case)
                 continue
-            s = Cylinder2D(Re=Re, h=h, domain=args.domain, cfl=args.cfl, dt=args.dt,
+            mesh = cylinder2d_mesh(h, args.domain)
+            report_to_case(mesh, case.root)            # nós, elementos, OQ e dissimetria
+            s = Cylinder2D(mesh, Re=Re, cfl=args.cfl, dt=args.dt,
                            scheme=args.scheme, t_mean=args.t_mean)
             print(f'\n=== Re = {Re:g}, h = {s.h:.4f} (D/h = {1 / s.h:.1f}), {s.nx}x{s.ny} células, '
                   f'dt = {s.dt:.4g}, {int(np.ceil(args.tmax / s.dt))} passos ===', flush=True)

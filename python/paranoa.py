@@ -42,6 +42,7 @@ from scipy import ndimage
 from casefiles import CaseDir
 from control import run_loop
 from monitor import ConvergenceMonitor
+from mesh2d import report_to_case, require_structured, uniform_rect
 
 REPO = Path(__file__).resolve().parent.parent
 CONTORNO = REPO / 'python' / 'dados' / 'paranoa_contorno.json'
@@ -64,19 +65,29 @@ def rampa(t):
 
 
 # ------------------------------------------------------------------------ malha
-class LagoGrid:
-    """Malha cartesiana uniforme de passo h com a máscara do lago."""
+def lago_mesh(h=80.0, contorno=CONTORNO):
+    """Malha do lago pelo gerador: cartesiana uniforme de passo h cobrindo o contorno do lago
+    com 2 células de folga (mesh2d.uniform_rect); a máscara do lago é aplicada por LagoGrid."""
+    anel = np.array(json.load(open(contorno))['contorno'], float)
+    lo, hi = anel.min(0) - 2 * h, anel.max(0) + 2 * h
+    NX, NY = (np.ceil((hi - lo) / h)).astype(int)
+    return uniform_rect(lo[0], lo[1], h, int(NX), int(NY), name=f'paranoa_h{h:g}')
 
-    def __init__(self, h=80.0, contorno=CONTORNO):
+
+class LagoGrid:
+    """Malha cartesiana uniforme (do gerador, lago_mesh) com a máscara do lago."""
+
+    def __init__(self, mesh, contorno=CONTORNO):
         from matplotlib.path import Path as MPath
+        require_structured(mesh, 'cartesiana', uniform=True, who='LagoGrid')
+        self.mesh = mesh
         D = json.load(open(contorno))
         self.anel = np.array(D['contorno'], float)
         self.entradas = {k: np.array(v) for k, v in D['entradas'].items()}
         self.saida = np.array(D['saida'])
-        self.h = h
-        lo, hi = self.anel.min(0) - 2 * h, self.anel.max(0) + 2 * h
-        self.NX, self.NY = (np.ceil((hi - lo) / h)).astype(int)
-        self.x0, self.y0 = lo
+        self.h = h = mesh.h
+        self.NX, self.NY = mesh.shape
+        self.x0, self.y0 = mesh.x0, mesh.y0
         self.xc = self.x0 + (np.arange(self.NX) + 0.5) * h
         self.yc = self.y0 + (np.arange(self.NY) + 0.5) * h
         XX, YY = np.meshgrid(self.xc, self.yc, indexing='ij')
@@ -468,7 +479,7 @@ def main():
         + (f'_nu{a.nu:g}' if a.nu != NU else '')
     cd = CaseDir(a.out, nome)
     cd.announce()
-    g = LagoGrid(a.h)
+    g = LagoGrid(lago_mesh(a.h))
     t0 = time.perf_counter()
     s = ParanoaFVM(g, dt=a.dt, nu=a.nu, kappa=a.kappa)
     t_montagem = time.perf_counter() - t0
@@ -478,6 +489,7 @@ def main():
         print(f"     {nome_a:16s} Q = {ab['Q']:4.1f} m³/s, {len(ab['fu']) + len(ab['fv'])} faces, "
               f"U = {ab['U'] * 100:.3f} cm/s (foz a {ab['dist']:.0f} m da face)")
     plot_dominio(s, cd.dominio); plot_malha(s, cd.malha)
+    report_to_case(g.mesh, cd.root, active=g.wet, active_label='no lago (molhadas)')  # nós, elementos, OQ, dissimetria
     if a.apenas_malha:
         return
     n = int(round(a.dias * DIA / a.dt))

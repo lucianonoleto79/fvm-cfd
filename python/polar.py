@@ -10,8 +10,9 @@ Equações (rho = 1, adimensionais), coordenadas (r, theta):
           = -(1/r) dp/dtheta + nu [ L(u_t) - u_t/r^2 + (2/r^2) du_r/dtheta ]
     L(f) = (1/r) d(r df/dr)/dr + (1/r^2) d2f/dtheta2
 
-Malha: theta uniforme e periódica; r_k = R0 exp(k dxi) (células quase quadradas,
-Delta r / (r Delta theta) = aspect). Arranjo desencontrado:
+Malha: gerada por mesh2d.structured_ogrid (o gerador de malha do repositório) — theta
+uniforme e periódica; r_k = R0 exp(k dxi) (células quase quadradas, Delta r / (r Delta theta)
+= aspect). PolarGrid só lê dela rf e NT. Arranjo desencontrado:
     p    (NR, NT)     centros (rc_i, thc_j)
     ur   (NR+1, NT)   faces radiais (rf_i, thc_j); ur[0] = parede, ur[NR] = contorno externo
     ut   (NR, NT)     faces angulares (rc_i, thf_j)
@@ -32,22 +33,25 @@ import scipy.sparse.linalg as spla
 
 from control import run_loop
 from monitor import ConvergenceMonitor
+from mesh2d import require_structured
 
 
 # ------------------------------------------------------------------------ malha
 class PolarGrid:
-    def __init__(self, R0=0.5, Rout=25.0, NT=192, NR=None, aspect=0.7):
-        self.R0, self.Rout, self.NT = R0, Rout, NT
-        self.dth = 2 * np.pi / NT
-        if NR is None:
-            NR = int(np.ceil(np.log(Rout / R0) / (aspect * self.dth)))
-        self.NR = NR
-        self.dxi = np.log(Rout / R0) / NR
-        self.rf = R0 * np.exp(self.dxi * np.arange(NR + 1))     # faces radiais
+    """Métricas da malha O para o solver desencontrado, lidas da malha do gerador
+    (mesh2d.structured_ogrid)."""
+
+    def __init__(self, mesh):
+        require_structured(mesh, 'polar', who='PolarGrid')
+        self.mesh = mesh
+        self.R0, self.Rout, self.NT, self.NR = mesh.R0, mesh.Rout, mesh.NT, mesh.NR
+        self.dth = 2 * np.pi / self.NT
+        self.dxi = np.log(self.Rout / self.R0) / self.NR
+        self.rf = np.asarray(mesh.rf, dtype=float)              # faces radiais
         self.rc = 0.5 * (self.rf[1:] + self.rf[:-1])            # centros
         self.drp = np.diff(self.rf)                             # largura radial das células
         self.drc = np.diff(self.rc)                             # distância entre centros
-        self.thf = np.arange(NT) * self.dth                     # faces angulares
+        self.thf = np.arange(self.NT) * self.dth                    # faces angulares
         self.thc = self.thf + 0.5 * self.dth
         # distância entre nós de u_t através das faces rf_k (inclui parede e contorno)
         self.dn = np.r_[self.rc[0] - self.rf[0], self.drc, self.rf[-1] - self.rc[-1]]

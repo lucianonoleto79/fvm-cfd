@@ -4,6 +4,9 @@ Organização padronizada dos resultados: uma pasta por caso simulado.
     results/<caso>/
         01_dominio.png        domínio e condições de contorno   (gerado ANTES de simular)
         02_malha.png          malha                              (gerado ANTES de simular)
+        malha.json            relatório da malha do gerador (mesh2d): nós, elementos,
+                              qualidade ortogonal e dissimetria (ANTES de simular)
+        qualidade.png         malha colorida pelas métricas e distribuição por faixa
         03_convergencia.png   curva de convergência / histórico  (atualizada DURANTE a simulação)
         04_resultados*.png    figuras dos resultados             (gerado no fim)
         resultados.json       métricas

@@ -15,6 +15,8 @@ Método (mesma formulação de fvm.js):
   - Sistemas lineares: solver esparso direto (SuperLU via scipy) para u, v e p'.
 
 Caso: cavidade com tampa deslizante, [0,1]x[0,1], tampa superior com u = 1.
+Malha: gerada pelo gerador do repositório (mesh2d; cavity_mesh(N) = structured_rect N x N);
+o solver exige malha cartesiana uniforme cobrindo [0,1]x[0,1] com N par.
 Validação: Ghia, Ghia & Shin, J. Comput. Phys. 48 (1982) 387-411.
 
 Arranjo dos arrays (índice [i, j], i em x, j em y):
@@ -38,6 +40,7 @@ import ghia
 from control import add_control_args, clear_stale_commands, control_from_args, maybe_resume, run_loop, save_checkpoint
 from casefiles import CaseDir, study_dir
 from monitor import ConvergenceMonitor, add_monitor_args, monitor_from_args
+from mesh2d import report_to_case, require_structured, structured_rect
 
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / 'results'
 
@@ -52,10 +55,21 @@ def five_point_matrix(aP, aE, aW, aN, aS):
     return sp.diags(diags, [0, nj, -nj, 1, -1], shape=(n, n), format='csc')
 
 
+def cavity_mesh(N):
+    """Malha da cavidade pelo gerador: N x N quadrados uniformes em [0,1]x[0,1]."""
+    return structured_rect(0.0, 1.0, 0.0, 1.0, N, N, name=f'cavidade_N{N}')
+
+
 class CavitySolver:
-    def __init__(self, Re=100, N=128, alpha_u=0.8, alpha_p=1.0, gamma=1.0, tol=1e-6):
+    def __init__(self, mesh, Re=100, alpha_u=0.8, alpha_p=1.0, gamma=1.0, tol=1e-6):
+        require_structured(mesh, 'cartesiana', uniform=True, who='CavitySolver')
+        N, ny = mesh.shape
+        if ny != N or not (np.isclose(mesh.xf[0], 0) and np.isclose(mesh.xf[-1], 1)
+                           and np.isclose(mesh.yf[0], 0) and np.isclose(mesh.yf[-1], 1)):
+            raise ValueError('a cavidade precisa de malha N x N em [0,1]x[0,1] (use cavity_mesh(N))')
         if N % 2:
             raise ValueError('N deve ser par (linha central sobre faces)')
+        self.mesh = mesh
         self.Re, self.nx, self.ny = Re, N, N
         self.alpha_u, self.alpha_p, self.gamma, self.tol = alpha_u, alpha_p, gamma, tol
         self.Ulid = 1.0
@@ -282,16 +296,17 @@ def plot_domain(Re, fname):
     plt.close(fig)
 
 
-def plot_mesh(N, fname):
-    """Malha uniforme N x N e o arranjo desencontrado (zoom no canto da tampa)."""
+def plot_mesh(mesh, fname):
+    """Malha uniforme N x N (do gerador) e o arranjo desencontrado (zoom no canto da tampa)."""
+    N = mesh.shape[0]
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection
     fig, axs = plt.subplots(1, 2, figsize=(13, 6.3))
     every = max(1, N // 64)
-    f = np.linspace(0, 1, N + 1)
-    segs = [[(x, 0), (x, 1)] for x in f[::every]] + [[(0, y), (1, y)] for y in f[::every]]
+    segs = ([[(x, 0), (x, 1)] for x in mesh.xf[::every]]
+            + [[(0, y), (1, y)] for y in mesh.yf[::every]])
     axs[0].add_collection(LineCollection(segs, colors='#2b5d8a', linewidths=0.35))
     axs[0].set_title(f'(a) malha uniforme {N} × {N} = {N * N} volumes'
                      + (f'\n(1 de cada {every} linhas)' if every > 1 else ''), fontsize=10)
@@ -386,20 +401,21 @@ def main():
         for Re in args.Re:
             case = CaseDir(OUT, f'cavidade_Re{Re}_N{args.N}')
             d = np.load(case.campos)
-            s = CavitySolver(Re=Re, N=args.N)
+            s = CavitySolver(cavity_mesh(args.N), Re=Re)
             s.u, s.v, s.p, s.history = d['u'], d['v'], d['p'], d['history'].tolist()
             plot_domain(Re, case.dominio)
-            plot_mesh(args.N, case.malha)
+            plot_mesh(s.mesh, case.malha)
             plot_case(s, case.resultado())
         return
 
     results = []
     for Re in args.Re:
         print(f'\n=== Re = {Re}, malha {args.N}x{args.N} ===', flush=True)
-        s = CavitySolver(Re=Re, N=args.N, alpha_u=args.alpha, tol=args.tol)
+        s = CavitySolver(cavity_mesh(args.N), Re=Re, alpha_u=args.alpha, tol=args.tol)
         case = CaseDir(OUT, f'cavidade_Re{Re}_N{args.N}')
         plot_domain(Re, case.dominio)                # domínio e malha ANTES de simular
-        plot_mesh(args.N, case.malha)
+        plot_mesh(s.mesh, case.malha)
+        report_to_case(s.mesh, case.root)            # nós, elementos, OQ e dissimetria
         case.announce()
         maybe_resume(args, s, case.parcial, final_file=case.campos)
         mon = monitor_from_args(args, ['u', 'v', 'massa'], args.tol, case.convergencia,

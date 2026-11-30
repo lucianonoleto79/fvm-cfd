@@ -4,6 +4,7 @@ import numpy as np
 from control import RunControl, load_checkpoint
 from cylinder import pulse, stats
 from monitor import ConvergenceMonitor
+from mesh2d import structured_ogrid
 from polar import PolarGrid, PolarNS
 
 
@@ -13,7 +14,7 @@ def quiet():
 
 def taylor_couette(NT):
     R0, R1 = 0.5, 1.0
-    g = PolarGrid(R0=R0, Rout=R1, NT=NT, aspect=1.0)
+    g = PolarGrid(structured_ogrid(R0=R0, Rout=R1, nt=NT, aspect=1.0))
     s = PolarNS(g, Re=10, dt=0.02, outer=('wall', 0.0), wall_speed=lambda t: 1.0)
     s.run(600, monitor=quiet())
     A = R0 / (R0 ** 2 - R1 ** 2)
@@ -30,14 +31,14 @@ def test_taylor_couette_segunda_ordem():
 
 
 def test_malha_o():
-    g = PolarGrid(R0=0.5, Rout=40, NT=128, aspect=0.7)
+    g = PolarGrid(structured_ogrid(R0=0.5, Rout=40, nt=128, aspect=0.7))
     assert np.isclose(g.rf[0], 0.5) and np.isclose(g.rf[-1], 40)
     ratio = g.drp / (g.rc * g.dth)                    # células quase quadradas em toda a malha
     assert np.allclose(ratio, ratio[0], rtol=1e-2) and 0.6 < ratio[0] < 0.8
 
 
 def test_cilindro_simetrico_sem_perturbacao():
-    g = PolarGrid(R0=0.5, Rout=10, NT=64)
+    g = PolarGrid(structured_ogrid(R0=0.5, Rout=10, nt=64))
     s = PolarNS(g, Re=100)
     s.run(150, monitor=quiet())
     cd, cl = s.history[-1][1:]
@@ -47,7 +48,7 @@ def test_cilindro_simetrico_sem_perturbacao():
 
 def test_cilindro_retomada_exata(tmp_path):
     def new():
-        return PolarNS(PolarGrid(R0=0.5, Rout=10, NT=48), Re=100, wall_speed=pulse)
+        return PolarNS(PolarGrid(structured_ogrid(R0=0.5, Rout=10, nt=48)), Re=100, wall_speed=pulse)
     ref = new()
     ref.run(80, monitor=quiet())
     a = new()

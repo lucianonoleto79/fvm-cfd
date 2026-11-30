@@ -1,7 +1,7 @@
 """
 Escoamento 2D em torno de um cilindro circular — Re = U D / nu = 100 (padrão).
 
-Malha O (polar) ajustada ao corpo, gerada por polar.PolarGrid: theta uniforme
+Malha O (polar) ajustada ao corpo, gerada pelo gerador de malha (mesh2d.structured_ogrid): theta uniforme
 (NT divisões), r com crescimento geométrico até R_ext, células quase quadradas.
 Solver transiente polar.PolarNS (passo fracionário, Crank–Nicolson + Adams–Bashforth 2,
 QUICK). Para quebrar a simetria e disparar o desprendimento de vórtices mais cedo, o
@@ -28,6 +28,7 @@ from control import (add_control_args, clear_stale_commands, control_from_args,
                      maybe_resume, save_checkpoint)
 from monitor import ConvergenceMonitor, add_monitor_args
 from casefiles import CaseDir, study_dir
+from mesh2d import report_to_case, structured_ogrid
 from polar import PolarGrid, PolarNS
 
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / 'results'
@@ -287,11 +288,14 @@ def main():
 
     results = []
     for NT in args.NT:
-        g = PolarGrid(R0=D / 2, Rout=args.Rext * D, NT=NT, aspect=args.aspect)
+        mesh = structured_ogrid(R0=D / 2, Rout=args.Rext * D, nt=NT, aspect=args.aspect,
+                                name=f'ogrid_NT{NT}_R{args.Rext:g}')
+        g = PolarGrid(mesh)
         print(f'\n=== Cilindro Re = {args.Re:g}: malha {g.describe()} ===', flush=True)
         case = CaseDir(OUT, f'cilindro_O_Re{args.Re:g}_NT{NT}_R{args.Rext:g}')
         plot_boundary_conditions(g, case.dominio)    # domínio e malha ANTES de simular
         plot_mesh(g, case.malha)
+        report_to_case(mesh, case.root)              # nós, elementos, OQ e dissimetria
         case.announce()
         if args.mesh_only:
             continue

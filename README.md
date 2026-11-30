@@ -58,6 +58,8 @@ atualizada enquanto ela roda:
 results/<caso>/
 ├── 01_dominio.png        domínio e condições de contorno     (antes de simular)
 ├── 02_malha.png          malha                                (antes de simular)
+├── malha.json            nós, elementos, qualidade ortogonal e dissimetria (mesh2d, antes de simular)
+├── qualidade.png         malha colorida pelas métricas + distribuição por faixa (antes de simular)
 ├── 03_convergencia.png   resíduos (permanente) ou Cd, Cl × t (transiente), durante a simulação
 ├── 04_resultados.png     resultados e comparação com a referência
 ├── 05_animacao_*.gif     animação (cilindro, --animate)
@@ -310,7 +312,7 @@ Perfil medido em z = 18 D; dp/dz ajustado em 14–19 D:
 
 ## Validação 3 — cilindro circular, Re = 100 (2D transiente)
 
-**Malha O** gerada por `PolarGrid`: θ uniforme com NT divisões, r em progressão
+**Malha O** gerada por `mesh2d.structured_ogrid` (lida pelo solver via `PolarGrid`): θ uniforme com NT divisões, r em progressão
 geométrica de R = D/2 até R_ext = 40 D, células quase quadradas (Δr / rΔθ = 0,7).
 
 <p align="center">
@@ -536,6 +538,28 @@ colorida por OQ e por dissimetria e histogramas por faixa), `malha.json` e `malh
 <p align="center">
   <img src="docs/figures/malha_qualidade.png" width="900" alt="Qualidade de uma malha não-estruturada em volta de um cilindro">
 </p>
+
+### Malha única para todos os solvers 2D
+
+Os solvers 2D não geram malha própria: todos recebem uma malha **estruturada** criada pelo
+`mesh2d.py` e leem dela as coordenadas. Antes de simular, cada caso grava na sua pasta o
+relatório de qualidade (`malha.json`, `qualidade.png`) e o imprime no terminal.
+
+| solver | malha do gerador | objeto que o solver recebe |
+|---|---|---|
+| `cavity.py` | `cavity_mesh(N)` = `structured_rect` N × N em [0,1]² | `CavitySolver(mesh, Re=...)` |
+| `polar.py` / `cylinder.py` | `structured_ogrid(R0, Rout, nt, aspect)` | `PolarNS(PolarGrid(mesh), ...)` |
+| `cartesian.py` / `cylinder_rect.py` | `structured_cylinder_box(Lu, Ld, H, h)` ou `structured_axes(xf, yf)` | `CartesianIBNS(CartesianGrid(mesh), ...)` |
+| `cylinder2d.py` | `cylinder2d_mesh(h, domínio)` = `uniform_rect` | `Cylinder2D(mesh, Re=...)` |
+| `paranoa.py` | `lago_mesh(h)` = `uniform_rect` em volta do lago | `ParanoaFVM(LagoGrid(mesh), ...)` |
+
+Como esses solvers usam arranjo desencontrado em grade i × j, eles **recusam** malhas
+não-estruturadas ou trianguladas com uma mensagem clara: essas malhas servem para estudar
+qualidade, mas não têm solver. Nos casos com fronteira imersa (cilindro em domínio
+retangular, `cylinder2d.py`) e no lago, a malha cobre o retângulo inteiro, e o relatório do
+lago informa também as células molhadas. A refatoração não mudou os resultados: rodadas curtas
+de cada solver ficaram idênticas, bit a bit, às de antes. Ficam fora da regra o solver 3D
+(`fvm3d.py`, `pipe.py`) e a versão web (`web/fvm.js`), porque o gerador é 2D e em Python.
 
 ## Limitações
 

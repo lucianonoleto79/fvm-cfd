@@ -14,13 +14,18 @@ cada uma com aprovação explícita do usuário antes de passar à seguinte:
 
 ### 2. Malha: sempre com o gerador `python/mesh2d.py`
 - Gere a malha **sempre** com o gerador de malha do repositório, `python/mesh2d.py`
-  (estruturada: `estruturada`/`ogrid`; não-estruturada: `nao-estruturada`).
-  Se o solver usa uma malha própria (ex.: `PolarGrid`, `CartesianGrid`), reproduza a mesma
-  malha no `mesh2d.py` (`structured_rect`, `structured_tfi`, `structured_ogrid`, ou `Mesh2D` com
-  os nós do solver) para obter a figura e as métricas.
+  (estruturada: `estruturada`/`ogrid`; não-estruturada: `nao-estruturada`). Os solvers 2D
+  não geram malha: recebem a malha do gerador (`cavity_mesh`, `structured_ogrid`,
+  `structured_cylinder_box`/`structured_axes`, `cylinder2d_mesh`, `lago_mesh`; tabela no
+  README, seção "Malha única para todos os solvers 2D"). Não crie malha com `linspace`/
+  `meshgrid` dentro de um solver; malha nova = função nova no `mesh2d.py`.
+  Esses solvers só aceitam malha estruturada (arranjo desencontrado). Para malha
+  não-estruturada não há solver: avise o usuário antes de propor uma.
+- Exceções (o gerador é 2D, em Python): solver 3D (`fvm3d.py`, `pipe.py`) e versão web
+  (`web/fvm.js`). Neles, mostre a figura `02_malha.png` e o número de células do próprio solver.
 - Mostre ao usuário:
-  - a **imagem da malha** (`results/malha_<nome>/02_malha.png`) e a figura de qualidade
-    (`qualidade.png`);
+  - a **imagem da malha** (`02_malha.png` e `qualidade.png` na pasta do caso, gerados antes de
+    simular; para malha avulsa, `results/malha_<nome>/`);
   - a **saída do gerador**: número de **nós**, número de **elementos** e as métricas de
     qualidade — **qualidade ortogonal** (mínimo, média e distribuição por faixa) e
     **dissimetria** (máximo, média e distribuição por faixa), classificadas pelas tabelas dos

@@ -3,11 +3,11 @@ import numpy as np
 
 from monitor import ConvergenceMonitor
 from control import run_loop
-from paranoa import DIA, VAZOES, LagoGrid, ParanoaFVM
+from paranoa import DIA, VAZOES, LagoGrid, ParanoaFVM, lago_mesh
 
 
 def rodar(h=160.0, dt=3600.0, dias=1.5):
-    s = ParanoaFVM(LagoGrid(h), dt=dt)
+    s = ParanoaFVM(LagoGrid(lago_mesh(h)), dt=dt)
     s.dias, s.serie = (1,), []
     run_loop(s, int(dias * DIA / dt), ConvergenceMonitor(['a', 'b', 'c'], report=0))
     return s

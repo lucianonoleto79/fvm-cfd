@@ -4,7 +4,7 @@ esticada e corpo representado por fronteira imersa (ghost-cell) — volumes fini
 malha desencontrada. Mesmo esquema temporal da malha O (polar.py):
     convecção QUICK + Adams–Bashforth 2; difusão Crank–Nicolson; projeção incremental.
 
-Malha (cartesian_axis): núcleo uniforme de espaçamento h em volta do corpo, refino opcional
+Malha (mesh2d.structured_cylinder_box, do gerador de malha): núcleo uniforme de espaçamento h em volta do corpo, refino opcional
 na esteira e crescimento geométrico até os contornos. A sequência de faces a partir do núcleo
 não depende do tamanho do domínio: domínios maiores só acrescentam células externas — a
 malha perto do corpo é a mesma em todos, o que isola o efeito do tamanho do domínio.
@@ -32,41 +32,23 @@ import scipy.sparse.linalg as spla
 
 from control import run_loop
 from monitor import ConvergenceMonitor
+from mesh2d import require_structured
 from polar import quick_r
 
 
 # ------------------------------------------------------------------------ malha
-def _grow(start, end, d0, growth, hmax, wake=None):
-    """Faces de `start` até `end` (end > start), espaçamento crescendo de d0.
-    wake = (x_fim, h_esteira, crescimento): até x_fim o espaçamento não passa de h_esteira."""
-    f, d, faces = start, d0, []
-    while True:
-        if wake is not None and f < wake[0]:
-            d = min(d * wake[2], wake[1])
-        else:
-            d = min(d * growth, hmax)
-        f += d
-        if f >= end - 1e-12:
-            break
-        faces.append(f)
-    faces.append(end)
-    if len(faces) >= 2 and (faces[-1] - faces[-2]) < 0.5 * (faces[-2] - (faces[-3] if len(faces) > 2 else start)):
-        faces.pop(-2)                                  # última célula pequena demais: funde
-    return faces
-
-
-def cartesian_axis(lo, hi, core=(-1.5, 1.5), h=0.025, growth=1.05, hmax=1.0, wake=None):
-    n = int(round((core[1] - core[0]) / h))
-    mid = list(np.linspace(core[0], core[1], n + 1))
-    right = _grow(core[1], hi, h, growth, hmax, wake)
-    left = [-x for x in _grow(-core[0], -lo, h, growth, hmax)]
-    return np.array(left[::-1] + mid + right)
-
-
 class CartesianGrid:
-    def __init__(self, xf, yf):
-        self.xf, self.yf = np.asarray(xf, float), np.asarray(yf, float)
-        self.NX, self.NY = len(xf) - 1, len(yf) - 1
+    """Métricas da malha cartesiana esticada para o solver desencontrado, lidas da malha do
+    gerador (mesh2d.structured_cylinder_box, structured_axes ou structured_rect)."""
+
+    def __init__(self, mesh):
+        require_structured(mesh, 'cartesiana', who='CartesianGrid')
+        self.mesh = mesh
+        self.xf, self.yf = np.asarray(mesh.xf, float), np.asarray(mesh.yf, float)
+        self.NX, self.NY = len(self.xf) - 1, len(self.yf) - 1
+        for k in ('Lu', 'Ld', 'H', 'h'):                 # parâmetros do domínio, se houver
+            if hasattr(mesh, k):
+                setattr(self, k, getattr(mesh, k))
         self.xc = 0.5 * (self.xf[1:] + self.xf[:-1])
         self.yc = 0.5 * (self.yf[1:] + self.yf[:-1])
         self.dx, self.dy = np.diff(self.xf), np.diff(self.yf)
@@ -74,16 +56,6 @@ class CartesianGrid:
         # distâncias entre nós de v em x (inclui contornos) e de u em y
         self.dnx = np.r_[self.xc[0] - self.xf[0], self.dxc, self.xf[-1] - self.xc[-1]]
         self.dny = np.r_[self.yc[0] - self.yf[0], self.dyc, self.yf[-1] - self.yc[-1]]
-
-    @classmethod
-    def for_cylinder(cls, Lu=20, Ld=40, H=20, h=0.025, core=1.5, growth=1.05, hmax=1.0,
-                     wake=(12.0, 0.1, 1.02)):
-        """Domínio [-Lu, Ld] x [-H, H] (em D), cilindro de diâmetro 1 na origem."""
-        xf = cartesian_axis(-Lu, Ld, (-core, core), h, growth, hmax, wake)
-        yf = cartesian_axis(-H, H, (-core, core), h, growth, hmax)
-        g = cls(xf, yf)
-        g.Lu, g.Ld, g.H, g.h = Lu, Ld, H, h
-        return g
 
     @property
     def cells(self):
