@@ -119,17 +119,25 @@ def describe_case(name, r):
         status = 'concluído'
     else:
         status = 'convergiu' if r.get('converged') else 'não convergiu'
+    unico = ' (solver único)' if r.get('solver') == 'solver2d' else ''
     if 'psi_err_pct' in r:                                     # cavidade
-        tipo = f"Cavidade, Re = {r['Re']}"
+        tipo = f"Cavidade, Re = {r['Re']}{unico}"
         malha = f"{r['N']} × {r['N']}"
+        passos = f"{r['iter']} passos até t = {_fmt(r['t'], 1)}" if unico else f"{r['iter']} iterações"
         met = (f"ψ_min = {_fmt(r['vortex']['psi'], 5)} (Ghia {_fmt(r['ghia_vortex']['psi'], 5)}, "
-               f"erro {_fmt(r['psi_err_pct'], 2)} %); {r['iter']} iterações")
+               f"erro {_fmt(r['psi_err_pct'], 2)} %); {passos}")
     elif 'fRe' in r:                                           # tubo 3D
         m = re.search(r'Re(\d+(?:\.\d+)?)', name)
         tipo = f"Tubo 3D, Re = {r.get('Re', m.group(1) if m else '?')}"
         malha = f"{r['n']} células no D ({_int(r['cells'])} volumes)"
         met = (f"f·Re = {_fmt(r['fRe'], 2)} (erro {_fmt(r['fRe_err_pct'], 2)} %); "
                f"L/D = {_fmt(r['Le'], 2)} (Durst {_fmt(r['Le_durst'], 2)})")
+    elif r.get('solver') == 'solver2d' and r.get('caso') == 'cilindro':
+        x0, x1, y0, y1 = r['domain']
+        tipo = (f"Cilindro isotérmico, Re = {r['Re']:g}, [{x0:g}, {x1:g}] × [{y0:g}, {y1:g}] D{unico}")
+        malha = f"{r['nx']} × {r['ny']}, h = D/{r['D_over_h']:.0f} ({_int(r['cells'])} volumes)"
+        met = (f"Cd = {_fmt(r['Cd_mean'])}, Cl' RMS = {_fmt(r['Cl_rms'])}, St = {_fmt(r.get('St'))} "
+               f"({r.get('ciclos', 0)} ciclos)")
     elif r.get('solver') == 'cylinder2d':                      # cilindro, malha uniforme (cylinder2d.py)
         x0, x1, y0, y1 = r['domain']
         tipo = (f"Cilindro, malha uniforme + fronteira imersa, Re = {r['Re']:g}, "
@@ -148,7 +156,7 @@ def describe_case(name, r):
         met = (f"Cd = {_fmt(r['Cd_mean'])}, Cl = ±{_fmt(r['Cl_amp'])}, St = {_fmt(r.get('St'))} "
                f"({r.get('ciclos', 0)} ciclos)")
     elif 'lago' in r:                                          # lago com escalar (paranoa.py)
-        tipo = f"Lago {r['lago']}: poluente (escalar), {r['dias']:g} dias (ilustrativo)"
+        tipo = f"Lago {r['lago']}: poluente (escalar), {r['dias']:g} dias (ilustrativo){unico}"
         malha = f"{r['NX']} × {r['NY']}, h = {r['h']:g} m ({_int(r['cells'])} no lago)"
         rf = r['sondas'].get('Braço do Riacho Fundo')
         met = (f"C/C0 média = {_fmt(r['C_media'], 4)}; sonda do braço do Riacho Fundo {_fmt(rf, 4)}; "

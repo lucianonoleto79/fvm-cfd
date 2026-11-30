@@ -1,5 +1,5 @@
 """
-Monitor de convergência para os solvers SIMPLEC (2D e 3D).
+Monitor de convergência do solver único 2D (resíduos ou grandezas ao longo do tempo).
 
 Durante a simulação ele
   * imprime os resíduos no terminal em forma de tabela, a cada `report` iterações;
@@ -28,7 +28,7 @@ NON_INTERACTIVE = {'agg', 'pdf', 'svg', 'ps', 'cairo', 'pgf', 'template'}
 
 
 def add_monitor_args(ap, report=100):
-    """Opções de linha de comando comuns a cavity.py e pipe.py."""
+    """Opções de linha de comando comuns aos scripts dos casos."""
     g = ap.add_argument_group('monitor de convergência')
     g.add_argument('--report', type=int, default=report,
                    help=f'imprime os resíduos a cada N iterações (0 desliga; padrão {report})')
@@ -63,10 +63,12 @@ class ConvergenceMonitor:
         self._lines = None
         self._last_plot = 0.0
         self._interactive = False
+        self._res = False          # painel/colunas extras com os resíduos do solver (s.residuos)
+        self._res_names = ()
 
     # ------------------------------------------------------------- terminal
     def _header(self):
-        cols = ''.join(f'{n:>11s}' for n in self.names)
+        cols = ''.join(f'{n:>11s}' for n in self.names + list(self._res_names))
         tol = f'   (tol = {self.tol:.0e})' if self.tol else ''
         tcol = f'{"t":>9s}' if self.dt else ''
         ratio = f'{"max/tol":>10s}' if self.tol else ''
@@ -82,6 +84,8 @@ class ConvergenceMonitor:
         tcol = f'{it * self.dt:9.3f}' if self.dt else ''
         fmt = '{:11.3e}' if self.logy else '{:11.5f}'
         cols = ''.join(fmt.format(x) for x in r)
+        if self._res and s.residuos:
+            cols += ''.join(f'{x:11.3e}' for x in s.residuos[-1][1:])
         print(f'  {it:6d}{tcol}{cols}{ratio}{rate:8.1f}{el:8.1f}s', flush=True)
 
     # ---------------------------------------------------------------- curva
@@ -101,7 +105,19 @@ class ConvergenceMonitor:
             from matplotlib.backends.backend_agg import FigureCanvasAgg
             self._fig = Figure(figsize=(7, 4.2))
             FigureCanvasAgg(self._fig)
-        ax = self._ax = self._fig.add_subplot(111)
+        if self._res:                                  # resíduos (log) em cima, grandezas embaixo
+            self._fig.set_size_inches(7, 6.4)
+            axr = self._axr = self._fig.add_subplot(211)
+            axr.set_yscale('log')
+            axr.set_ylim(1e-12, 1.0)
+            axr.set_xlim(0, 10)
+            self._res_lines = [axr.plot([], [], lw=1.0, label=n)[0] for n in self._res_names]
+            axr.set_ylabel('resíduo')
+            axr.grid(True, which='both', alpha=0.3)
+            axr.legend(loc='upper right', fontsize=8)
+            ax = self._ax = self._fig.add_subplot(212, sharex=axr)
+        else:
+            ax = self._ax = self._fig.add_subplot(111)
         if self.logy:
             ax.set_yscale('log')
             ax.set_ylim(min(self.tol or 1e-8, 1e-8), 1.0)   # eixos válidos antes do 1º ponto
@@ -132,26 +148,57 @@ class ConvergenceMonitor:
         ref = r[1:] if len(r) > 1 else r
         ax = self._ax
         if not self.logy:
-            ax.relim()
-            ax.autoscale_view(scalex=False)
+            # escala robusta: sem o transiente da partida (ex.: pico de Cd na partida impulsiva)
+            ok = r[len(r) // 20:] if len(r) > 40 else r
+            ok = ok[np.isfinite(ok)]
+            if ok.size:
+                lo, hi = np.percentile(ok, [0.5, 99.5])
+                pad = 0.1 * (hi - lo) or 0.1 * max(abs(hi), 1e-12)
+                ax.set_ylim(lo - pad, hi + pad)
         elif np.isfinite(ref).any():
             lo, hi = np.nanmin(ref), np.nanmax(ref)
             if self.tol:
                 lo, hi = min(lo, self.tol), max(hi, self.tol)
             ax.set_ylim(lo / 3, hi * 3)
         ax.set_xlim(0, max(x[-1], 10 * (self.dt or 1)))
+        if self._res and s.residuos:                   # um ponto por iteração
+            R = np.asarray(s.residuos, dtype=float)
+            xr, rr = R[:, 0] * (self.dt or 1), R[:, 1:].copy()
+            rr[~(rr > 0) | ~np.isfinite(rr)] = np.nan
+            for k, ln in enumerate(self._res_lines):
+                ln.set_data(xr, rr[:, k])
+            ref = rr[1:] if len(rr) > 1 else rr
+            if np.isfinite(ref).any():
+                self._axr.set_ylim(np.nanmin(ref) / 3, np.nanmax(ref) * 3)
         state = ('concluída' if getattr(s, 'transient', False) and not getattr(s, 'stopped', False)
                  else 'convergiu' if s.converged else
                  'interrompida' if getattr(s, 'stopped', False) else 'não convergiu') \
             if final else 'em andamento'
         el = time.perf_counter() - self.t0
-        ax.set_title(f'{self.title}  —  it {int(h[-1, 0])}, {el:.0f} s, {state}'.strip(' —'),
-                     fontsize=9)
+        (self._axr if self._res else ax).set_title(
+            f'{self.title}  —  it {int(h[-1, 0])}, {el:.0f} s, {state}'.strip(' —'), fontsize=9)
         if self.plot_file:
             self.plot_file.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.plot_file.with_name(self.plot_file.name + '.tmp')
-            self._fig.savefig(tmp, dpi=110, format='png')
-            os.replace(tmp, self.plot_file)          # quem estiver lendo nunca vê arquivo pela metade
+            try:
+                self._fig.savefig(tmp, dpi=110, format='png')
+                for k in range(5):                   # quem estiver lendo nunca vê arquivo pela metade
+                    try:
+                        os.replace(tmp, self.plot_file)
+                        break
+                    except PermissionError:          # Windows: figura aberta num visualizador / OneDrive
+                        if k == 4:
+                            raise
+                        time.sleep(0.2)
+            except OSError as e:                     # a figura nunca derruba a simulação
+                if not getattr(self, '_warned_plot', False):
+                    print(f'  [monitor] não consegui regravar {self.plot_file.name} ({e.__class__.__name__}); '
+                          'a simulação continua e tento de novo na próxima atualização', flush=True)
+                    self._warned_plot = True
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
         if self._interactive:
             import matplotlib.pyplot as plt
             self._fig.canvas.draw_idle()
@@ -171,6 +218,12 @@ class ConvergenceMonitor:
     def start(self, s):
         self.t0 = time.perf_counter()
         self.it0 = s.iter
+        # solver com resíduos próprios e histórico de outras grandezas (ex.: Cd, Cl): mostra os
+        # dois — resíduos de toda iteração num painel log e nas colunas do terminal
+        self._res = hasattr(s, 'residuos') and getattr(s, 'history_fn', None) is not None
+        if self._res:
+            from solver2d import RESIDUOS
+            self._res_names = RESIDUOS
         if self.report:
             self._header()
         if self.plot_file or self.live:

@@ -119,31 +119,14 @@ def test_variante_ansys_em_triangulos():
     assert np.allclose(orthogonal_quality(q, 'ansys'), orthogonal_quality(q))
 
 
-def test_solvers_aceitam_so_malha_estruturada_do_gerador():
-    from cartesian import CartesianGrid
-    from cavity import CavitySolver, cavity_mesh
-    from cylinder2d import Cylinder2D
-    from polar import PolarGrid
-    tri = structured_rect(0, 1, 0, 1, 8, 8, triangulate=True)
-    nao = unstructured(rectangle(0, 1, 0, 1), h=0.2)
-    for build in (lambda m: CavitySolver(m), PolarGrid, CartesianGrid, lambda m: Cylinder2D(m)):
-        for m in (tri, nao):
-            with pytest.raises(TypeError):
-                build(m)
-    with pytest.raises(ValueError):                    # O-grid não serve ao solver cartesiano
-        CartesianGrid(structured_ogrid(0.5, 5.0, nt=16))
-    with pytest.raises(ValueError):                    # cavidade exige malha uniforme
-        CavitySolver(structured_rect(0, 1, 0, 1, 8, 8, gx=1.1))
-    with pytest.raises(ValueError):
-        PolarGrid(cavity_mesh(8))
-
-
-def test_ogrid_do_gerador_tem_as_metricas_do_solver_polar():
-    from polar import PolarGrid
-    m = structured_ogrid(R0=0.5, Rout=40, nt=128, aspect=0.7)
-    g = PolarGrid(m)
-    assert g.NR == m.NR and g.NT == 128 and np.array_equal(g.rf, m.rf)
-    assert m.n_cells == g.cells and np.allclose(np.hypot(*m.nodes.T).max(), 40)
+def test_solver_aceita_so_malha_cartesiana_uniforme_do_gerador():
+    from solver2d import Solver2D
+    for m in (structured_rect(0, 1, 0, 1, 8, 8, triangulate=True), unstructured(rectangle(0, 1, 0, 1), h=0.2)):
+        with pytest.raises(TypeError):
+            Solver2D(m, nu=0.01, dt=0.01)
+    for m in (structured_ogrid(0.5, 5.0, nt=16), structured_rect(0, 1, 0, 1, 8, 8, gx=1.1)):
+        with pytest.raises(ValueError):
+            Solver2D(m, nu=0.01, dt=0.01)
 
 
 def test_relatorio_na_pasta_do_caso(tmp_path):

@@ -1,0 +1,91 @@
+{
+  "nome": "cilindro_h0.04",
+  "nos": 193401,
+  "elementos": 192500,
+  "tipos": {
+    "quadriláteros": 192500
+  },
+  "faces": 385900,
+  "faces_contorno": 1800,
+  "area_total": 308.0,
+  "qualidade_ortogonal": {
+    "definicao": "slide",
+    "min": 1.0,
+    "media": 1.0,
+    "max": 1.0,
+    "classe_minimo": "Excelente",
+    "faixas": {
+      "Excelente": {
+        "n": 192500,
+        "%": 100.0
+      },
+      "Muito bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 0,
+      "centroide": [
+        -5.979999999995813,
+        -6.979999999995073
+      ]
+    }
+  },
+  "dissimetria": {
+    "definicao": "equiangular normalizada",
+    "min": 0.0,
+    "media": 0.0,
+    "max": 0.0,
+    "classe_maximo": "Excelente",
+    "faixas": {
+      "Excelente": {
+        "n": 192500,
+        "%": 100.0
+      },
+      "Muito bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 0,
+      "centroide": [
+        -5.979999999995813,
+        -6.979999999995073
+      ]
+    }
+  }
+}
