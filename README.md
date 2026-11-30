@@ -35,7 +35,8 @@ fvm-cfd/
 │   ├── compare_domains.py  efeito do tamanho do domínio: malha O x retangular
 │   ├── pipe.py          validação 3D: tubo circular
 │   ├── cylinder2d.py    cilindro em malha uniforme: projeção + fronteira imersa de fração volumétrica
-│   └── paranoa.py       Lago Paranoá: poluente (escalar) — o caso `paranoa` do Cordel em VF
+│   ├── paranoa.py       Lago Paranoá: poluente (escalar) — o caso `paranoa` do Cordel em VF
+│   └── mesh2d.py        gerador de malha 2D (estruturada / não-estruturada) + qualidade da malha
 ├── web/                 versão JavaScript (roda no navegador / GitHub Pages)
 │   ├── index.html  fvm.js  ghia.js
 │   └── serve.ps1        servidor local em PowerShell (alternativa: python -m http.server)
@@ -144,6 +145,7 @@ python python/cylinder.py --NT 128         # cilindro Re = 100, malha 128 x 128 
 python python/cylinder2d.py                # cilindro em malha uniforme, h = D/25, t = 200 (~1-2 h)
 python python/cylinder2d.py --Re 100 --h 0.08 0.05   # estudo de malha (malha uniforme)
 python python/cylinder2d.py --Re 40 --tmax 100       # esteira estacionária
+python python/mesh2d.py nao-estruturada --h 0.1     # gerador de malha 2D + qualidade (segundos)
 ```
 
 ### Monitor de convergência
@@ -491,6 +493,48 @@ Cordel, `resultados/comparacao_paranoa/`).
 
 <p align="center">
   <img src="results/paranoa_7d_h80/04_resultados.png" width="900" alt="Poluente no Lago Paranoá (FVM, 7 dias)">
+</p>
+
+## Gerador de malha 2D e qualidade da malha
+
+`python/mesh2d.py` gera malhas 2D **estruturadas** (quadriláteros, ou triângulos com
+`--triangular`) e **não-estruturadas** (triângulos) e, para cada malha, informa o número de nós
+e de elementos e as duas métricas de qualidade da aula de malha (slides 16 e 17), com as
+definições da ANSYS Fluent/Meshing:
+
+* **Qualidade ortogonal** (por célula, mínimo sobre as faces *i*):
+  OQ = min( **A**ᵢ·**f**ᵢ / (|**A**ᵢ||**f**ᵢ|), **A**ᵢ·**c**ᵢ / (|**A**ᵢ||**c**ᵢ|) ), em que **A**ᵢ é o vetor
+  área da face, **f**ᵢ vai do centroide da célula ao da face e **c**ᵢ vai do centroide da célula ao
+  da vizinha (ignorado nas faces de contorno). Com `--oq ansys`, os triângulos usam também
+  min(OQ, 1 − dissimetria), como a ANSYS faz em tetraedros.
+* **Dissimetria** (equiangular normalizada):
+  S = max( (θmax − θe)/(180 − θe), (θe − θmin)/θe ), com θe = 60° (triângulo) ou 90° (quadrilátero).
+  Em malhas com triângulos também se reporta a dissimetria por volume equilátero
+  (área do equilátero de mesmo circunraio).
+
+| classe | qualidade ortogonal | dissimetria |
+|---|---|---|
+| Excelente | 0,95–1 | 0–0,25 |
+| Muito bom | 0,70–0,95 | 0,25–0,50 |
+| Bom | 0,20–0,69 | 0,50–0,80 |
+| Aceitável | 0,15–0,20 | 0,80–0,94 |
+| Ruim | 0,001–0,14 | 0,95–0,97 |
+| Inaceitável | 0–0,001 | 0,98–1 |
+
+```bash
+python python/mesh2d.py estruturada --nx 40 --ny 20 --gy 1.1        # retângulo (estiramento em y)
+python python/mesh2d.py estruturada --dominio rampa --nx 60 --ny 20  # canal com lombada (interpolação transfinita)
+python python/mesh2d.py ogrid --nr 40 --nt 128                       # malha O em volta do cilindro
+python python/mesh2d.py nao-estruturada --dominio cilindro --h 0.1   # triângulos (Delaunay + suavização)
+python python/mesh2d.py nao-estruturada --dominio poligono --poligono contorno.json --h 0.05
+```
+
+O relatório sai no terminal (nós, elementos, mínimo/média/máximo das métricas e quantas células
+caem em cada faixa) e em `results/malha_<nome>/`: `02_malha.png`, `qualidade.png` (malha
+colorida por OQ e por dissimetria e histogramas por faixa), `malha.json` e `malha.npz`.
+
+<p align="center">
+  <img src="docs/figures/malha_qualidade.png" width="900" alt="Qualidade de uma malha não-estruturada em volta de um cilindro">
 </p>
 
 ## Limitações

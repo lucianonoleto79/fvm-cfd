@@ -1,0 +1,91 @@
+{
+  "nome": "ogrid",
+  "nos": 5248,
+  "elementos": 5120,
+  "tipos": {
+    "quadriláteros": 5120
+  },
+  "faces": 10368,
+  "faces_contorno": 256,
+  "area_total": 313.24803290623646,
+  "qualidade_ortogonal": {
+    "definicao": "slide",
+    "min": 0.9999847466009969,
+    "media": 0.9999847466009992,
+    "max": 0.9999847466010012,
+    "classe_minimo": "Excelente",
+    "faixas": {
+      "Excelente": {
+        "n": 5120,
+        "%": 100.0
+      },
+      "Muito bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 4307,
+      "centroide": [
+        -3.541904337392766,
+        -5.029117749710259
+      ]
+    }
+  },
+  "dissimetria": {
+    "definicao": "equiangular normalizada",
+    "min": 0.015624999999999369,
+    "media": 0.015625000000001076,
+    "max": 0.015625000000003633,
+    "classe_maximo": "Excelente",
+    "faixas": {
+      "Excelente": {
+        "n": 5120,
+        "%": 100.0
+      },
+      "Muito bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 189,
+      "centroide": [
+        -0.5557206717806659,
+        0.06854160744215079
+      ]
+    }
+  }
+}

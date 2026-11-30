@@ -1,0 +1,122 @@
+{
+  "nome": "nao_estruturada_cilindro",
+  "nos": 3710,
+  "elementos": 7148,
+  "tipos": {
+    "triângulos": 7148
+  },
+  "faces": 10858,
+  "faces_contorno": 272,
+  "area_total": 31.219638711935488,
+  "qualidade_ortogonal": {
+    "definicao": "slide",
+    "min": 0.8017727401218852,
+    "media": 0.9976640400067232,
+    "max": 1.0,
+    "classe_minimo": "Muito bom",
+    "faixas": {
+      "Excelente": {
+        "n": 7056,
+        "%": 98.71
+      },
+      "Muito bom": {
+        "n": 92,
+        "%": 1.29
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 403,
+      "centroide": [
+        -1.9747350823045229,
+        -1.5311679197462915
+      ]
+    }
+  },
+  "dissimetria": {
+    "definicao": "equiangular normalizada",
+    "min": 1.1842378929335003e-16,
+    "media": 0.014085103108713712,
+    "max": 0.4093341599577042,
+    "classe_maximo": "Muito bom",
+    "faixas": {
+      "Excelente": {
+        "n": 7100,
+        "%": 99.33
+      },
+      "Muito bom": {
+        "n": 48,
+        "%": 0.67
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 813,
+      "centroide": [
+        5.974735082304445,
+        -1.5311679197462817
+      ]
+    }
+  },
+  "dissimetria_volume_equilatero": {
+    "min": 0.0,
+    "media": 0.0037556535060845864,
+    "max": 0.32201396983448555,
+    "faixas": {
+      "Excelente": {
+        "n": 7128,
+        "%": 99.72
+      },
+      "Muito bom": {
+        "n": 20,
+        "%": 0.28
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    }
+  }
+}
