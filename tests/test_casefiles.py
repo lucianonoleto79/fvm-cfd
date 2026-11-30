@@ -1,7 +1,8 @@
 """Pastas de caso e tabela automática de casos simulados no README."""
 import casefiles
 from casefiles import CASES_BEGIN, CASES_END, CaseDir, update_readme_cases
-from cavity import CavitySolver
+from cavidade import comparar_ghia, montar
+from control import run_loop
 from monitor import ConvergenceMonitor
 
 
@@ -18,10 +19,10 @@ def fake_repo(tmp_path, monkeypatch, markers=True):
 
 
 def run_case(out):
-    s = CavitySolver(Re=100, N=16)
-    s.run(max_iter=2000, monitor=ConvergenceMonitor(['u', 'v', 'massa'], report=0))
+    s = montar(100, 16)
+    run_loop(s, 2000, ConvergenceMonitor(['u', 'v', 'massa'], report=0))
     case = CaseDir(out, 'cavidade_Re100_N16')
-    case.save_json(s.compare_ghia())
+    case.save_json(comparar_ghia(s))
     return case
 
 

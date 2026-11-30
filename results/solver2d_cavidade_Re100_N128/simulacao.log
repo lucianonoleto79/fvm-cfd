@@ -1,0 +1,29 @@
+
+=== Cavidade Re = 100, malha 128 x 128 ===
+Malha 'cavidade_N128'
+  nós:        16641
+  elementos:  16384  (16384 quadriláteros)
+  faces:      33024  (512 no contorno)
+  área total: 1
+
+  Qualidade ortogonal (slide):  mín = 1.0000 (Excelente),  média = 1.0000
+  Dissimetria (equiangular):    máx = 0.0000 (Excelente),  média = 0.0000
+
+  classe         OQ (faixa)   células       %    dissimetria (faixa)   células       %
+  Excelente          0,95–1     16384 100.00%                 0–0,25     16384 100.00%
+  Muito bom       0,70–0,95         0   0.00%              0,25–0,50         0   0.00%
+  Bom             0,20–0,69         0   0.00%              0,50–0,80         0   0.00%
+  Aceitável       0,15–0,20         0   0.00%              0,80–0,94         0   0.00%
+  Ruim           0,001–0,14         0   0.00%              0,95–0,97         0   0.00%
+  Inaceitável       0–0,001         0   0.00%                 0,98–1         0   0.00%
+  qualidade da malha: C:\Users\lucia\OneDrive\Desktop\projetos_cfd\fvm-cfd\fvm-cfd\results\solver2d_cavidade_Re100_N128\malha.json, C:\Users\lucia\OneDrive\Desktop\projetos_cfd\fvm-cfd\fvm-cfd\results\solver2d_cavidade_Re100_N128\qualidade.png
+  128 x 128 células de h = 0.007812 (16384 de fluido), dt = 0.003906, ν = 0.01, convecção quick; esquerda: Parede(ut=0), direita: Parede(ut=0), inferior: Parede(ut=0), superior: Parede(ut=1)
+    iter      Δu/dt      Δv/dt   max|div|   max/tol    it/s    tempo   (tol = 1e-06)
+  ------------------------------------------------------------------
+  [controle] Ctrl+C interrompe e salva;  arquivos PAUSAR/SALVAR/PARAR em C:\Users\lucia\OneDrive\Desktop\projetos_cfd\fvm-cfd\fvm-cfd\results
+    2000  2.183e-03  2.231e-03  1.421e-14  2.23e+03    88.0    22.7s
+    4000  3.172e-05  3.293e-05  1.374e-14  3.29e+01    43.3    92.4s
+    5652  9.631e-07  1.000e-06  1.421e-14  1.00e+00    39.5   143.0s
+  -> concluída em 5652 iterações, 143.0 s
+  README.md: tabela de casos simulados atualizada (23 casos)
+  ψ_min = -0.10345 (Ghia -0.10342, erro -0.03 %), t = 22.1, 5652 passos

@@ -1,0 +1,91 @@
+{
+  "nome": "rampa",
+  "nos": 1281,
+  "elementos": 1200,
+  "tipos": {
+    "quadriláteros": 1200
+  },
+  "faces": 2480,
+  "faces_contorno": 160,
+  "area_total": 2.875,
+  "qualidade_ortogonal": {
+    "definicao": "slide",
+    "min": 0.7962806796722213,
+    "media": 0.9829876692580051,
+    "max": 1.0,
+    "classe_minimo": "Muito bom",
+    "faixas": {
+      "Excelente": {
+        "n": 1048,
+        "%": 87.33
+      },
+      "Muito bom": {
+        "n": 152,
+        "%": 12.67
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 700,
+      "centroide": [
+        1.7751799663541372,
+        0.12790872104202997
+      ]
+    }
+  },
+  "dissimetria": {
+    "definicao": "equiangular normalizada",
+    "min": 0.0,
+    "media": 0.05237982304929815,
+    "max": 0.4187512299993404,
+    "classe_maximo": "Muito bom",
+    "faixas": {
+      "Excelente": {
+        "n": 1100,
+        "%": 91.67
+      },
+      "Muito bom": {
+        "n": 100,
+        "%": 8.33
+      },
+      "Bom": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Aceitável": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Ruim": {
+        "n": 0,
+        "%": 0.0
+      },
+      "Inaceitável": {
+        "n": 0,
+        "%": 0.0
+      }
+    },
+    "pior_celula": {
+      "indice": 700,
+      "centroide": [
+        1.7751799663541372,
+        0.12790872104202997
+      ]
+    }
+  }
+}

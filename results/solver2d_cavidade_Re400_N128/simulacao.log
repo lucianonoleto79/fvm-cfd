@@ -1,0 +1,33 @@
+
+=== Cavidade Re = 400, malha 128 x 128 ===
+Malha 'cavidade_N128'
+  nós:        16641
+  elementos:  16384  (16384 quadriláteros)
+  faces:      33024  (512 no contorno)
+  área total: 1
+
+  Qualidade ortogonal (slide):  mín = 1.0000 (Excelente),  média = 1.0000
+  Dissimetria (equiangular):    máx = 0.0000 (Excelente),  média = 0.0000
+
+  classe         OQ (faixa)   células       %    dissimetria (faixa)   células       %
+  Excelente          0,95–1     16384 100.00%                 0–0,25     16384 100.00%
+  Muito bom       0,70–0,95         0   0.00%              0,25–0,50         0   0.00%
+  Bom             0,20–0,69         0   0.00%              0,50–0,80         0   0.00%
+  Aceitável       0,15–0,20         0   0.00%              0,80–0,94         0   0.00%
+  Ruim           0,001–0,14         0   0.00%              0,95–0,97         0   0.00%
+  Inaceitável       0–0,001         0   0.00%                 0,98–1         0   0.00%
+  qualidade da malha: C:\Users\lucia\OneDrive\Desktop\projetos_cfd\fvm-cfd\fvm-cfd\results\solver2d_cavidade_Re400_N128\malha.json, C:\Users\lucia\OneDrive\Desktop\projetos_cfd\fvm-cfd\fvm-cfd\results\solver2d_cavidade_Re400_N128\qualidade.png
+  128 x 128 células de h = 0.007812 (16384 de fluido), dt = 0.003906, ν = 0.0025, convecção quick; esquerda: Parede(ut=0), direita: Parede(ut=0), inferior: Parede(ut=0), superior: Parede(ut=1)
+    iter      Δu/dt      Δv/dt   max|div|   max/tol    it/s    tempo   (tol = 1e-06)
+  ------------------------------------------------------------------
+  [controle] Ctrl+C interrompe e salva;  arquivos PAUSAR/SALVAR/PARAR em C:\Users\lucia\OneDrive\Desktop\projetos_cfd\fvm-cfd\fvm-cfd\results
+    2000  3.595e-02  3.038e-02  1.346e-14  3.59e+04    49.8    40.2s
+    4000  6.578e-03  6.040e-03  1.421e-14  6.58e+03    48.5    82.5s
+    6000  9.473e-04  8.995e-04  1.352e-14  9.47e+02    45.2   132.6s
+    8000  1.259e-04  1.201e-04  1.332e-14  1.26e+02    46.3   172.7s
+   10000  1.674e-05  1.599e-05  1.343e-14  1.67e+01    47.2   211.8s
+   12000  2.262e-06  2.163e-06  1.421e-14  2.26e+00    46.6   257.5s
+   12823  9.992e-07  9.560e-07  1.421e-14  9.99e-01    46.0   278.7s
+  -> concluída em 12823 iterações, 278.7 s
+  README.md: tabela de casos simulados atualizada (24 casos)
+  ψ_min = -0.11361 (Ghia -0.11391, erro +0.26 %), t = 50.1, 12823 passos

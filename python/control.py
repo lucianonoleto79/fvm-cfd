@@ -43,11 +43,21 @@ def save_checkpoint(s, fname):
     state = s.get_state()
     state.update(history=np.asarray(s.history, dtype=float).reshape(len(s.history), -1),
                  iter=s.iter, converged=s.converged,
-                 seconds=getattr(s, 'seconds_total', 0.0))
+                 seconds=_seconds_so_far(s))
     tmp = fname.with_name(fname.name + '.tmp')
     with open(tmp, 'wb') as f:
         np.savez(f, **state)
     os.replace(tmp, fname)
+
+
+def _seconds_so_far(s):
+    """Tempo de cálculo acumulado, incluindo o trecho em andamento (descontadas as pausas)."""
+    total = getattr(s, 'seconds_total', 0.0)
+    t0 = getattr(s, '_run_t0', None)
+    if t0 is not None:
+        ctl = getattr(s, '_run_ctl', None)
+        total += time.perf_counter() - t0 - (ctl.paused_total if ctl is not None else 0.0)
+    return total
 
 
 def load_checkpoint(s, fname):
@@ -63,7 +73,7 @@ def load_checkpoint(s, fname):
 
 # ------------------------------------------------------------ linha de comando
 def add_control_args(ap):
-    """Opções comuns a cavity.py e pipe.py."""
+    """Opções de linha de comando comuns aos scripts dos casos."""
     g = ap.add_argument_group('controle da simulação (pausar / salvar parciais / interromper)')
     g.add_argument('--checkpoint', type=float, default=300.0, metavar='S',
                    help='grava checkpoint a cada S segundos (0: só ao pedir/interromper; padrão 300)')
@@ -315,10 +325,11 @@ class RunControl:
 
 # ----------------------------------------------------------------------- laço
 def run_loop(s, max_iter, monitor, control=None):
-    """Laço SIMPLEC comum aos solvers 2D e 3D (s.iterate() faz uma iteração)."""
+    """Laço comum de simulação (s.iterate() avança uma iteração ou um passo de tempo)."""
     s.stopped = False
     s.seconds_total = getattr(s, 'seconds_total', 0.0)
     t0 = time.perf_counter()
+    s._run_t0, s._run_ctl = t0, control
     monitor.start(s)
     if control is not None:
         control.start(s)
@@ -335,6 +346,7 @@ def run_loop(s, max_iter, monitor, control=None):
         paused = control.paused_total if control is not None else 0.0
         s.seconds = time.perf_counter() - t0 - paused
         s.seconds_total += s.seconds
+        s._run_t0 = None
         if control is not None:
             control.finish(s, aborted=aborted)
     monitor.finish(s)

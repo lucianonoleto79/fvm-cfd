@@ -1,4 +1,4 @@
-# Publica a versão JavaScript (pasta web/) no GitHub Pages.
+# Publica a versão JavaScript antiga da cavidade (pasta legado/web/) no GitHub Pages.
 # Ative uma vez em Settings > Pages > Source: "GitHub Actions".
 # Só manual: em repositório privado com conta gratuita o Pages não está disponível,
 # e um disparo automático a cada push falharia.
@@ -27,6 +27,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: legado/web
       - id: deployment
         uses: actions/deploy-pages@v4

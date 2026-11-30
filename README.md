@@ -1,81 +1,238 @@
-# fvm-cfd — Volumes Finitos para escoamentos viscosos incompressíveis
+# fvm-cfd — um solver de volumes finitos 2D para disciplinas de mecânica dos fluidos
 
 [![testes](https://github.com/lucianonoleto79/fvm-cfd/actions/workflows/testes.yml/badge.svg)](https://github.com/lucianonoleto79/fvm-cfd/actions/workflows/testes.yml)
 [![Abrir no Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/lucianonoleto79/fvm-cfd)
 
-Solvers de volumes finitos (malha desencontrada, 2ª ordem) para Navier–Stokes
-incompressível — SIMPLEC em regime permanente e passo fracionário no transiente —,
-validados contra a literatura:
+Um **único solver** de volumes finitos, curto e legível, para escoamentos **2D
+incompressíveis** (`python/solver2d.py`). A malha é cartesiana uniforme desencontrada, gerada
+pelo gerador de malha do repositório (`python/mesh2d.py`), e o método é o passo fracionário de
+2ª ordem. Cada caso é um script pequeno que monta o solver (malha, condições de contorno, corpo
+imerso ou escalar) e faz o pós-processamento:
 
-| Solver | Caso de validação | Referência |
-|--------|-------------------|------------|
-| 2D — Python (`python/cavity.py`) e JavaScript (`web/`) | Cavidade com tampa deslizante, Re = 100, 400, 1000 | Ghia, Ghia & Shin (1982) |
-| 3D — Python (`python/fvm3d.py`) com fronteira imersa | Tubo circular, Re = 100: entrada e escoamento plenamente desenvolvido | Hagen–Poiseuille; Durst et al. (2005) |
-| 2D transiente — Python (`python/polar.py`), malha O | Cilindro circular, Re = 100: esteira de von Kármán (Cd, Cl, Strouhal) | Braza et al. (1986); Liu et al. (1998); Park et al. (1998); Williamson (1988) |
-| 2D transiente — Python (`python/cylinder2d.py`), malha uniforme + fronteira imersa de fração volumétrica | Cilindro circular, Re = 100 e Re = 40 (Cd, Cl, St, Cp na parede, bolha de recirculação) | Williamson (1996); Henderson (1995); Park et al. (1998) |
+| Caso (script) | O que mostra | Referência |
+|---|---|---|
+| Cavidade com tampa deslizante (`python/cavidade.py`), Re = 100, 400, 1000 | regime permanente, vórtice primário, perfis nas linhas centrais | Ghia, Ghia & Shin (1982) |
+| Cilindro isotérmico (`python/cilindro.py`), Re = 100 | esteira de von Kármán: Cd, Cl, Strouhal, Cp na parede | Williamson (1996); Park et al. (1998); Henderson (1995) |
+| Lago Paranoá (`python/lago_paranoa.py`), 7 e 365 dias | domínio irregular, vazões prescritas e transporte de um poluente (escalar) | caso `paranoa` do [Cordel](https://github.com/lucianonoleto79/cordel) |
 
-<p align="center">
-  <img src="docs/figures/tubo_Re100.png" width="900" alt="Validação 3D em tubo circular">
-</p>
+O código anterior (solvers SIMPLEC, malha O, domínio retangular esticado, 3D e a versão web)
+está congelado em [`legado/`](legado/); os resultados que ele gerou continuam em `results/`
+(seção [Resultados anteriores](#resultados-anteriores-código-em-legado)).
 
 ## Estrutura
 
 ```
 fvm-cfd/
 ├── python/
-│   ├── cavity.py        solver 2D (cavidade) + validação contra Ghia et al.
+│   ├── solver2d.py      o solver único (Solver2D) e as condições de contorno
+│   ├── mesh2d.py        gerador de malha 2D (estruturada / não-estruturada) + qualidade da malha
+│   ├── cavidade.py      caso: cavidade com tampa deslizante (validação contra Ghia et al.)
+│   ├── cilindro.py      caso: cilindro isotérmico, Re = 100 (Cd, Cl, St, Cp)
+│   ├── lago_paranoa.py  caso: Lago Paranoá, poluente lançado pelo Riacho Fundo
 │   ├── ghia.py          dados de referência de Ghia et al. (1982)
-│   ├── fvm3d.py         solver 3D geral (SIMPLEC, fronteira imersa, BiCGSTAB + CG/AMG)
 │   ├── monitor.py       resíduos no terminal + curva de convergência durante a simulação
 │   ├── control.py       pausar / salvar parciais / interromper, checkpoints e --resume
-│   ├── polar.py         malha O + solver transiente em coordenadas polares
-│   ├── cylinder.py      caso do cilindro (Re = 100): malha, forças, Strouhal
-│   ├── cartesian.py     malha cartesiana esticada + fronteira imersa (domínio retangular)
-│   ├── cylinder_rect.py cilindro em domínio retangular (tamanhos P, M, G)
-│   ├── compare_domains.py  efeito do tamanho do domínio: malha O x retangular
-│   ├── pipe.py          validação 3D: tubo circular
-│   ├── cylinder2d.py    cilindro em malha uniforme: projeção + fronteira imersa de fração volumétrica
-│   └── paranoa.py       Lago Paranoá: poluente (escalar) — o caso `paranoa` do Cordel em VF
-├── web/                 versão JavaScript (roda no navegador / GitHub Pages)
-│   ├── index.html  fvm.js  ghia.js
-│   └── serve.ps1        servidor local em PowerShell (alternativa: python -m http.server)
-├── tests/               testes rápidos (pytest, ~20 s)
-├── docs/                figuras e métricas de referência das validações
-├── .github/workflows/   testes a cada push, validação completa sob demanda, Pages
+│   ├── casefiles.py     pastas de caso e tabela automática de casos no README
+│   └── dados/           contorno do Lago Paranoá (OpenStreetMap)
+├── tests/               testes rápidos (pytest, ~30 s)
+├── legado/              solvers antigos (congelados) e a versão JavaScript
+├── results/             resultados (figuras, métricas, logs)
+├── docs/                figuras de referência
+├── .github/workflows/   testes a cada push, validação sob demanda, Pages (versão web antiga)
 ├── .devcontainer/       ambiente pronto para GitHub Codespaces
-├── requirements.txt     numpy, scipy, matplotlib, pyamg
+├── requirements.txt     numpy, scipy, matplotlib
 └── requirements-dev.txt + pytest
 ```
 
-### Organização dos resultados
+## Fluxo de trabalho: domínio → malha → simulação
 
-Cada caso simulado tem sua pasta em `results/` (mude com `--out`), sempre com os mesmos nomes.
-**Domínio e malha são gerados antes de a simulação começar**, e a curva de convergência é
-atualizada enquanto ela roda:
+Toda simulação segue três etapas, cada uma conferida antes da seguinte (regra do projeto,
+também em [`CLAUDE.md`](CLAUDE.md)):
+
+```bash
+python python/cilindro.py --apenas-dominio   # 1. 01_dominio.png: domínio e condições de contorno
+python python/cilindro.py --apenas-malha     # 2. 02_malha.png, qualidade.png, malha.json (mesh2d)
+python python/cilindro.py                    # 3. simulação
+```
+
+A etapa 2 imprime o número de **nós**, de **elementos** e as métricas de **qualidade ortogonal** e
+**dissimetria** da malha (seção [Gerador de malha](#gerador-de-malha-2d-e-qualidade-da-malha)).
+
+## O solver único (`python/solver2d.py`)
+
+**Equações** (ρ = 1, ν constante):
+
+```
+div u = 0
+∂u/∂t + div(u u) = −grad p + ν lap u   (+ força da fronteira imersa)
+∂C/∂t + div(u C) = κ lap C             (escalar passivo opcional)
+```
+
+**Malha:** cartesiana **uniforme** (células quadradas de lado h), sempre do gerador
+(`mesh2d.structured_rect`, `mesh2d.uniform_rect`), com arranjo desencontrado: p e C nos centros,
+u nas faces verticais, v nas horizontais. Uma máscara `fluido` recorta domínios irregulares (o
+lago); fora dela não há incógnitas.
+
+**Método — passo fracionário (projeção incremental):**
+
+1. preditor: convecção explícita (Adams–Bashforth 2, QUICK ou central) e difusão implícita
+   (Crank–Nicolson; matrizes fatoradas uma vez com LU esparso), com o gradiente de p^n;
+2. corpo imerso por **fração de volume** (Kajishima et al., 2001): u ← (1 − α) u, com α a fração
+   sólida da célula de cada componente; a força no corpo é Σ α u*/Δt h²;
+3. projeção: lap φ = div u*/Δt; u ← u* − Δt grad φ; p ← p + φ. A divergência fica na precisão de
+   máquina (~10⁻¹⁵).
+
+Regime permanente (cavidade): marcha no tempo até max|Δu|/Δt < tol.
+
+**Condições de contorno** — um objeto por lado (`esquerda`, `direita`, `inferior`, `superior`):
+
+| Classe | Significado |
+|---|---|
+| `Parede(ut=0)` | não deslizamento; `ut` = velocidade da parede (tampa móvel) |
+| `Simetria()` | deslizamento livre: normal nula, ∂(tangencial)/∂n = 0 |
+| `Entrada(un, ut=0, C=0)` | velocidade prescrita (un > 0 entrando) e escalar que entra |
+| `Saida(Uc=1)` | saída convectiva ∂u/∂t + Uc ∂u/∂n = 0, com p = 0 |
+| `Abertura(fu, fv, un, C)` | vazão prescrita em faces da borda da máscara (fozes, barragem) |
+
+Exemplo completo — cavidade com tampa deslizante, Re = 100:
+
+```python
+from mesh2d import structured_rect
+from solver2d import Solver2D, Parede
+
+malha = structured_rect(0, 1, 0, 1, 64, 64)                  # malha do gerador
+s = Solver2D(malha, nu=1 / 100, dt=0.5 / 64, tol=1e-6,
+             contornos={'superior': Parede(ut=1.0)})         # demais lados: Parede()
+s.run(100000)                                                # até o regime permanente
+psi = s.stream_function()
+```
+
+Outros recursos: `corpo=Cilindro(R)`, `kappa=` (escalar), `rampa=f(t)` (partida suave),
+`history_fn`/`callbacks` (grandezas monitoradas pelo caso), `get_state`/`set_state`
+(checkpoints). Verificação em `tests/test_solver2d.py`: Poiseuille com erro de 2ª ordem e
+dp/dx exato, divergência na precisão de máquina, cavidade contra Ghia, simetria do cilindro,
+retomada exata, conservação do escalar no lago.
+
+## Resultados
+
+### Cavidade com tampa deslizante (Re = 100, 400, 1000)
+
+Ghia, U., Ghia, K. N., Shin, C. T. *High-Re solutions for incompressible flow using the
+Navier–Stokes equations and a multigrid method.* J. Comput. Phys. 48 (1982) 387–411.
+
+Malha 128 × 128 (16 384 elementos, qualidade ortogonal 1, dissimetria 0), QUICK, Δt = 0,5 h/U,
+marcha no tempo até max|Δu|/Δt < 10⁻⁶:
+
+| Re   | ψ_min solver2d | ψ_min Ghia | Δψ | centro solver2d (x, y) | centro Ghia (x, y) | erro máx. u / v | t até o permanente |
+|------|---------|----------|---------|------------------|------------------|-----------------|------|
+| 100  | −0,10345 | −0,10342 | 0,03 % | (0,6152; 0,7375) | (0,6172; 0,7344) | 0,0050 / 0,0091 | 22 |
+| 400  | −0,11361 | −0,11391 | 0,26 % | (0,5549; 0,6058) | (0,5547; 0,6055) | 0,0022 / 0,0047* | 50 |
+| 1000 | −0,11794 | −0,11793 | 0,01 % | (0,5306; 0,5657) | (0,5313; 0,5625) | 0,0040 / 0,0115 | 110 |
+
+Erros de u e v nos 17 pontos tabelados por Ghia. \* Sem o ponto de Re = 400, x = 0,9063, apontado
+na literatura como erro tipográfico de Ghia. O solver único fica igual ou melhor que o SIMPLEC
+antigo (0,05 / 0,42 / 0,56 %); as diferenças estão dentro da incerteza do próprio Ghia (soluções
+espectrais de Botella & Peyret, 1998, dão ψ_min = −0,11894 em Re = 1000).
+
+<p align="center">
+  <img src="results/solver2d_cavidade_Re1000_N128/04_resultados.png" width="700" alt="Cavidade Re = 1000 — solver único">
+</p>
+
+
+### Cilindro isotérmico, Re = 100
+
+Cilindro D = 1 na origem, domínio [−6, 16] × [−7, 7] D (bloqueio D/H = 7 %), malha uniforme do
+gerador com h = D/25 (550 × 350 = 192 500 elementos, qualidade ortogonal 1, dissimetria 0);
+cilindro por fração de volume; entrada u = 1, saída convectiva, simetria em cima e embaixo;
+partida impulsiva com pequena perturbação em v; QUICK, Δt = 0,01; t = 200 (20 000 passos,
+1,7 h); médias em t ≥ 100 (17 ciclos).
+
+| | solver único (h = D/25) | solver antigo, mesma malha (`cylinder2d.py`) | malha O antiga (256 × 256) | literatura |
+|---|---:|---:|---:|---:|
+| Cd médio | 1,446 | 1,451 | 1,334 | 1,33–1,35 |
+| Cl′ RMS | 0,257 | 0,258 | 0,23 | 0,23–0,25 |
+| St | 0,1750 | 0,1749 | 0,1643 | 0,164–0,167 |
+| Cp no ponto de estagnação | 1,221 | 1,218 | | ≈ 1,1–1,2 |
+| Cp mínimo (ângulo) | −1,236 (84°) | −1,226 (84°) | | |
+| Cp na base | −0,727 | | | ≈ −0,7 |
+
+Literatura: Williamson (1996), Park et al. (1998), Henderson (1995). O solver único reproduz
+o resultado do solver antigo de mesma formulação (diferenças < 0,5 %). Cd e St ficam 7–8 % acima
+da literatura e da malha O pelos mesmos motivos já vistos antes: bloqueio de 7 % do domínio
+e parede de 1ª ordem da fronteira imersa em malha uniforme (o círculo entra por frações de
+célula). Para uma aula, `python python/cilindro.py --h 0.08 --tmax 100` mostra a mesma esteira
+em ~5 min.
+
+Na curva de convergência, os resíduos max|Δu|/Δt não caem a zero: o escoamento é periódico
+(não há regime permanente); max|div u| fica em ~10⁻¹⁴ em todos os passos.
+
+<p align="center">
+  <img src="results/solver2d_cilindro_Re100_h0.04/04_resultados.png" width="800" alt="Cilindro Re = 100 — solver único">
+</p>
+<p align="center">
+  <img src="results/solver2d_cilindro_Re100_h0.04/03_convergencia.png" width="560" alt="Convergência do cilindro: resíduos, Cd e Cl">
+</p>
+
+
+### Lago Paranoá — dispersão de um poluente (caso do Cordel, ilustrativo)
+
+O caso `paranoa` do [Cordel](https://github.com/lucianonoleto79/cordel) (`casos/paranoa.py`):
+Navier–Stokes 2D no plano horizontal (profundidade uniforme H = 12 m) + advecção-difusão de C/C0,
+no contorno do OpenStreetMap (`python/dados/paranoa_contorno.json`, © OpenStreetMap
+contributors, ODbL). Malha uniforme de 80 m do gerador (170 × 191; 5 947 células no lago, pela
+máscara `fluido`); cinco fozes e a barragem como `Abertura` (8,5 m³/s, rampa de 1 dia);
+ν = κ = 0,1 m²/s; C/C0 = 1 na foz do Riacho Fundo; convecção central, Δt = 1 800 s; escalar com
+limitador TVD de van Leer.
+
+| | 7 dias (336 passos, ~3 s) | 365 dias (17 520 passos, ~3 min) |
+|---|---|---|
+| C/C0 média no lago | 0,0056 | 0,1758 |
+| braço do Riacho Fundo | 0,0020 | 1,000 |
+| Braço Sul / corpo central / barragem / Braço Norte | 0 / 0 / 0 / 0 | 0,220 / 0,128 / 0,024 / 0 |
+| vazão na barragem | 8,50 m³/s | 8,50 m³/s |
+| massa do poluente (lago + saída − entrada)/entrada | −1×10⁻¹⁶ | 7×10⁻¹⁵ |
+
+Os valores coincidem com os do solver antigo (`results/paranoa_*_h80`) e com o Cordel. A
+comparação de 1 ano com o Cordel e com o modelo de água rasa
+([paranoa_agua_rasa](https://github.com/lucianonoleto79/paranoa_agua_rasa)) está em
+[`results/estudo_comparacao_paranoa_365d/`](results/estudo_comparacao_paranoa_365d/); o enunciado
+do trabalho de disciplina, em `trabalho/enunciado.pdf` do
+[Cordel](https://github.com/lucianonoleto79/cordel/blob/main/trabalho/enunciado.pdf).
+**Parâmetros ilustrativos, não calibrados.**
+
+<p align="center">
+  <img src="results/solver2d_paranoa_7d_h80/04_resultados.png" width="900" alt="Poluente no Lago Paranoá — solver único, 7 dias">
+</p>
+
+
+## Organização dos resultados
+
+Cada caso tem sua pasta em `results/` (mude com `--out`), sempre com os mesmos nomes. Os casos
+do solver único começam com `solver2d_`:
 
 ```
 results/<caso>/
-├── 01_dominio.png        domínio e condições de contorno     (antes de simular)
-├── 02_malha.png          malha                                (antes de simular)
-├── 03_convergencia.png   resíduos (permanente) ou Cd, Cl × t (transiente), durante a simulação
+├── 01_dominio.png        domínio e condições de contorno               (--apenas-dominio)
+├── 02_malha.png          malha                                          (--apenas-malha)
+├── malha.json            nós, elementos, qualidade ortogonal e dissimetria (mesh2d)
+├── qualidade.png         malha colorida pelas métricas + distribuição por faixa
+├── 03_convergencia.png   resíduos a cada iteração (+ Cd, Cl ou sondas), durante a simulação
 ├── 04_resultados.png     resultados e comparação com a referência
-├── 05_animacao_*.gif     animação (cilindro, --animate)
 ├── resultados.json       métricas
-├── simulacao.log         saída do terminal (rodadas em segundo plano)
+├── simulacao.log         saída do terminal (uma linha por iteração)
 ├── campos.npz            campos finais           (não versionado)
 └── parcial.npz           checkpoint p/ --resume  (não versionado)
-results/estudo_<nome>/    estudos com vários casos (malha, domínio): resumo .json e figuras
+results/estudo_<nome>/    resumos de estudos com vários casos
 ```
 
 ### Casos simulados
 
 Tabela mantida automaticamente: cada script, ao terminar (ou interromper) um caso em
 `results/`, regenera esta lista a partir de todas as pastas de caso
-(`python python/casefiles.py` faz o mesmo à mão). Os resumos dos estudos estão em
-`results/estudo_*`.
+(`python python/casefiles.py` faz o mesmo à mão).
 
 <!-- casos:inicio (tabela gerada por python/casefiles.py; não edite à mão) -->
-_22 casos em `results/`, atualizado em 2026-11-27 17:28._
+_28 casos em `results/`, atualizado em 2026-11-30 13:05._
 
 | caso | tipo | malha | resultados principais | situação | tempo | data | figuras |
 |---|---|---|---|---|---:|---|---|
@@ -98,410 +255,138 @@ _22 casos em `results/`, atualizado em 2026-11-27 17:28._
 | [`cilindro_ret_Re100_P_h0.025`](results/cilindro_ret_Re100_P_h0.025/) | Cilindro, retangular P, Re = 100, [−10, 20] × [±10] D | 347 × 236, h = D/40 (81.892 volumes) | Cd = 1,3536, Cl = ±0,3257, St = 0,1706 (12 ciclos) | concluído | 41 min | — | [domínio](results/cilindro_ret_Re100_P_h0.025/01_dominio.png) · [malha](results/cilindro_ret_Re100_P_h0.025/02_malha.png) · [convergência](results/cilindro_ret_Re100_P_h0.025/03_convergencia.png) · [resultados](results/cilindro_ret_Re100_P_h0.025/04_resultados.png) |
 | [`paranoa_365d_h80`](results/paranoa_365d_h80/) | Lago Paranoá: poluente (escalar), 365 dias (ilustrativo) | 170 × 191, h = 80 m (5.947 no lago) | C/C0 média = 0,1758; sonda do braço do Riacho Fundo 1,0000; Q na barragem 8,50 m³/s; massa fecha a -2e-16 | concluído | 3 min | 2026-11-25 18:03 | [domínio](results/paranoa_365d_h80/01_dominio.png) · [malha](results/paranoa_365d_h80/02_malha.png) · [convergência](results/paranoa_365d_h80/03_convergencia.png) · [resultados](results/paranoa_365d_h80/04_resultados.png) |
 | [`paranoa_7d_h80`](results/paranoa_7d_h80/) | Lago Paranoá: poluente (escalar), 7 dias (ilustrativo) | 170 × 191, h = 80 m (5.947 no lago) | C/C0 média = 0,0056; sonda do braço do Riacho Fundo 0,0020; Q na barragem 8,50 m³/s; massa fecha a -4e-16 | concluído | 3 s | 2026-11-25 13:10 | [domínio](results/paranoa_7d_h80/01_dominio.png) · [malha](results/paranoa_7d_h80/02_malha.png) · [convergência](results/paranoa_7d_h80/03_convergencia.png) · [resultados](results/paranoa_7d_h80/04_resultados.png) |
+| [`solver2d_cavidade_Re1000_N128`](results/solver2d_cavidade_Re1000_N128/) | Cavidade, Re = 1000 (solver único) | 128 × 128 | ψ_min = −0,11794 (Ghia −0,11793, erro −0,01 %); 28240 passos até t = 110,3 | convergiu | 10 min | 2026-11-30 11:37 | [domínio](results/solver2d_cavidade_Re1000_N128/01_dominio.png) · [malha](results/solver2d_cavidade_Re1000_N128/02_malha.png) · [convergência](results/solver2d_cavidade_Re1000_N128/03_convergencia.png) · [resultados](results/solver2d_cavidade_Re1000_N128/04_resultados.png) |
+| [`solver2d_cavidade_Re100_N128`](results/solver2d_cavidade_Re100_N128/) | Cavidade, Re = 100 (solver único) | 128 × 128 | ψ_min = −0,10345 (Ghia −0,10342, erro −0,03 %); 5652 passos até t = 22,1 | convergiu | 2 min | 2026-11-30 11:06 | [domínio](results/solver2d_cavidade_Re100_N128/01_dominio.png) · [malha](results/solver2d_cavidade_Re100_N128/02_malha.png) · [convergência](results/solver2d_cavidade_Re100_N128/03_convergencia.png) · [resultados](results/solver2d_cavidade_Re100_N128/04_resultados.png) |
+| [`solver2d_cavidade_Re400_N128`](results/solver2d_cavidade_Re400_N128/) | Cavidade, Re = 400 (solver único) | 128 × 128 | ψ_min = −0,11361 (Ghia −0,11391, erro 0,26 %); 12823 passos até t = 50,1 | convergiu | 5 min | 2026-11-30 11:11 | [domínio](results/solver2d_cavidade_Re400_N128/01_dominio.png) · [malha](results/solver2d_cavidade_Re400_N128/02_malha.png) · [convergência](results/solver2d_cavidade_Re400_N128/03_convergencia.png) · [resultados](results/solver2d_cavidade_Re400_N128/04_resultados.png) |
+| [`solver2d_cilindro_Re100_h0.04`](results/solver2d_cilindro_Re100_h0.04/) | Cilindro isotérmico, Re = 100, [-6, 16] × [-7, 7] D (solver único) | 550 × 350, h = D/25 (192.500 volumes) | Cd = 1,4455, Cl' RMS = 0,2575, St = 0,1750 (17 ciclos) | concluído | 1,7 h | 2026-11-30 13:04 | [domínio](results/solver2d_cilindro_Re100_h0.04/01_dominio.png) · [malha](results/solver2d_cilindro_Re100_h0.04/02_malha.png) · [convergência](results/solver2d_cilindro_Re100_h0.04/03_convergencia.png) · [resultados](results/solver2d_cilindro_Re100_h0.04/04_resultados.png) |
+| [`solver2d_paranoa_365d_h80`](results/solver2d_paranoa_365d_h80/) | Lago Paranoá: poluente (escalar), 365 dias (ilustrativo) (solver único) | 170 × 191, h = 80 m (5.947 no lago) | C/C0 média = 0,1758; sonda do braço do Riacho Fundo 1,0000; Q na barragem 8,50 m³/s; massa fecha a 7e-15 | concluído | 4 min | 2026-11-30 11:26 | [domínio](results/solver2d_paranoa_365d_h80/01_dominio.png) · [malha](results/solver2d_paranoa_365d_h80/02_malha.png) · [convergência](results/solver2d_paranoa_365d_h80/03_convergencia.png) · [resultados](results/solver2d_paranoa_365d_h80/04_resultados.png) |
+| [`solver2d_paranoa_7d_h80`](results/solver2d_paranoa_7d_h80/) | Lago Paranoá: poluente (escalar), 7 dias (ilustrativo) (solver único) | 170 × 191, h = 80 m (5.947 no lago) | C/C0 média = 0,0056; sonda do braço do Riacho Fundo 0,0020; Q na barragem 8,50 m³/s; massa fecha a -1e-16 | concluído | 6 s | 2026-11-30 11:21 | [domínio](results/solver2d_paranoa_7d_h80/01_dominio.png) · [malha](results/solver2d_paranoa_7d_h80/02_malha.png) · [convergência](results/solver2d_paranoa_7d_h80/03_convergencia.png) · [resultados](results/solver2d_paranoa_7d_h80/04_resultados.png) |
 | [`tubo_Re100_n11`](results/tubo_Re100_n11/) | Tubo 3D, Re = 100 | 11 células no D (33.800 volumes) | f·Re = 63,16 (erro −1,32 %); L/D = 6,15 (Durst 5,77) | convergiu | 11 s | — | [domínio](results/tubo_Re100_n11/01_dominio.png) · [malha](results/tubo_Re100_n11/02_malha.png) · [convergência](results/tubo_Re100_n11/03_convergencia.png) · [resultados](results/tubo_Re100_n11/04_resultados.png) |
 | [`tubo_Re100_n15`](results/tubo_Re100_n15/) | Tubo 3D, Re = 100 | 15 células no D (57.800 volumes) | f·Re = 63,52 (erro −0,74 %); L/D = 5,97 (Durst 5,77) | convergiu | 25 s | — | [domínio](results/tubo_Re100_n15/01_dominio.png) · [malha](results/tubo_Re100_n15/02_malha.png) · [convergência](results/tubo_Re100_n15/03_convergencia.png) · [resultados](results/tubo_Re100_n15/04_resultados.png) |
 | [`tubo_Re100_n21`](results/tubo_Re100_n21/) | Tubo 3D, Re = 100 | 21 células no D (105.800 volumes) | f·Re = 63,80 (erro −0,32 %); L/D = 5,88 (Durst 5,77) | convergiu | 1 min | — | [domínio](results/tubo_Re100_n21/01_dominio.png) · [malha](results/tubo_Re100_n21/02_malha.png) · [convergência](results/tubo_Re100_n21/03_convergencia.png) · [resultados](results/tubo_Re100_n21/04_resultados.png) |
 <!-- casos:fim -->
 
-As figuras, métricas e logs de `results/` são versionados no git; os campos (`.npz`, ~70 MB)
-não — regenere-os rodando os scripts.
+As figuras, métricas e logs de `results/` são versionados no git; os campos (`.npz`) não —
+regenere-os rodando os scripts.
 
-## Como rodar na nuvem
-
-**1. GitHub Actions — validação completa sem instalar nada.**
-Aba **Actions → validacao → Run workflow**, escolha o caso (cavidade, tubo ou todos) e as
-malhas. Ao terminar, baixe os resultados em **Artifacts** na página da execução.
-Tempo aproximado nos runners gratuitos: cavidade 128×128 com 3 Reynolds ≈ 30 min; tubo com
-11–31 células ≈ 10 min. Os testes rápidos (`testes.yml`) rodam sozinhos a cada push.
-
-**2. GitHub Codespaces — terminal e VS Code no navegador.**
-Botão **Code → Codespaces → Create codespace** (ou o selo acima). As dependências são
-instaladas automaticamente; depois:
-
-```bash
-python python/cavity.py --Re 100 --N 64
-python python/pipe.py --n 11 15 21
-pytest
-```
-
-**3. GitHub Pages — a versão JavaScript, interativa.**
-Ative uma vez em **Settings → Pages → Source: GitHub Actions** e rode
-**Actions → pages → Run workflow**; a página sai em `https://lucianonoleto79.github.io/fvm-cfd/`.
-(Em conta gratuita o Pages só funciona com o repositório público.) A versão web também roda
-no Codespaces com `python -m http.server -d web 8000` (porta encaminhada automaticamente).
-
-## Como rodar localmente
+## Como rodar
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                     # testes rápidos
-python python/cavity.py                    # cavidade: Re = 100, 400, 1000 em 128x128
-python python/cavity.py --Re 1000 --N 64   # um caso, outra malha
-python python/pipe.py --n 11 15 21 31      # tubo: estudo de malha
-python python/pipe.py --n 31 --reanalyze   # refaz análise/figura a partir dos .npz
-python python/cylinder.py --mesh-only      # cilindro: só gera a figura da malha
-python python/cylinder.py --NT 128         # cilindro Re = 100, malha 128 x 128 (~6 min)
-python python/cylinder2d.py                # cilindro em malha uniforme, h = D/25, t = 200 (~1-2 h)
-python python/cylinder2d.py --Re 100 --h 0.08 0.05   # estudo de malha (malha uniforme)
-python python/cylinder2d.py --Re 40 --tmax 100       # esteira estacionária
+pytest                                               # testes rápidos (~30 s)
+python python/cavidade.py                            # Re = 100, 400, 1000 em 128 x 128 (~15 min)
+python python/cavidade.py --Re 100 --N 64            # um caso, outra malha
+python python/cilindro.py                            # Re = 100, h = D/25, t = 200 (~1,5–2 h)
+python python/cilindro.py --h 0.08 --tmax 100        # versão rápida para aula (~5 min)
+python python/lago_paranoa.py --dias 7               # 1 semana (segundos)
+python python/lago_paranoa.py --dias 365             # 1 ano (~3 min)
+python python/mesh2d.py nao-estruturada --h 0.1      # gerador de malha + qualidade (segundos)
 ```
+
+**Na nuvem:** no **GitHub Codespaces** (botão **Code → Codespaces**) as dependências se
+instalam sozinhas. Em **Actions → validacao → Run workflow** a cavidade e o lago rodam
+nos runners do GitHub, e os resultados ficam em **Artifacts**. Os testes rodam a cada push.
 
 ### Monitor de convergência
 
-Durante a simulação os resíduos (L1 normalizados de u, v, [w] e de massa) são impressos no
-terminal e a curva de convergência é regravada em `results/<caso>/03_convergencia.png` a cada poucos
-segundos — dá para deixá-la aberta num visualizador de imagens enquanto o cálculo roda:
+O terminal mostra **uma linha por iteração** (`--report N` muda para a cada N) com os resíduos
+max|Δu|/Δt, max|Δv|/Δt e max|div u| — e, nos casos transientes, as grandezas do caso (Cd e Cl
+no cilindro; concentração e massa no lago). A curva `03_convergencia.png` é regravada a cada
+poucos segundos com um ponto por iteração: resíduos em escala log e, abaixo, as grandezas do
+caso.
 
 ```
-    iter          u          v      massa   max/tol    it/s    tempo   (tol = 1e-06)
-  ------------------------------------------------------------------
-     200  1.554e-06  1.822e-06  1.159e-06  1.82e+00   117.7     1.7s
-     215  8.280e-07  9.710e-07  6.177e-07  9.71e-01   120.3     1.8s
-  -> convergiu em 215 iterações, 1.8 s
+    iter        t         Cd         Cl      Δu/dt      Δv/dt   max|div|    it/s    tempo
+    1406   14.060    1.25735   -0.02227  1.411e-01  8.871e-02  5.551e-15     2.9   488.6s
 ```
 
 | Opção | Efeito |
 |---|---|
-| `--report N` | imprime os resíduos a cada N iterações (0 desliga; padrão 100 na cavidade, 50 no tubo) |
-| `--refresh S` | atualiza a curva a cada S segundos (padrão 5) |
-| `--live` | abre uma janela do matplotlib que se atualiza (precisa de tela; sem tela, avisa e usa só o arquivo) |
-| `--no-curve` | não grava a curva durante a simulação |
-
-Em código: `s.run(monitor=ConvergenceMonitor(['u', 'v', 'massa'], tol=1e-6, plot_file='conv.png'))`
-(`from monitor import ConvergenceMonitor`).
+| `--report N` | imprime a cada N iterações (padrão 1; 0 desliga) |
+| `--refresh S` | atualiza a curva a cada S segundos (cavidade; padrão 5) |
+| `--live` | janela do matplotlib que se atualiza (precisa de tela) |
 
 ### Pausar, salvar resultados parciais e interromper
 
-Com a simulação rodando, ela pode ser comandada de três formas (`python/control.py`):
+Com a simulação rodando (`python/control.py`):
 
 | Ação | Teclado (terminal) | Arquivo na pasta de saída | Efeito |
 |---|---|---|---|
-| Pausar / continuar | `p` | criar / apagar `PAUSAR` | congela o cálculo; a pausa não entra no tempo nem em it/s |
-| Salvar parciais | `s` | criar `SALVAR` | grava o checkpoint `parcial.npz`, a curva de convergência e a figura do campo atual (`parcial.png`), na pasta do caso |
-| Interromper | `q` ou `Ctrl+C` | criar `PARAR` | termina a iteração atual, salva o checkpoint, gera figuras e métricas do resultado parcial (marcado como interrompido) e encerra |
-| Abortar | `Ctrl+C` duas vezes | — | sai na hora (código 130), mantendo o último checkpoint completo |
+| Pausar / continuar | `p` | criar / apagar `PAUSAR` | congela o cálculo; a pausa não entra no tempo |
+| Salvar parciais | `s` | criar `SALVAR` | grava o checkpoint `parcial.npz` e a curva de convergência |
+| Interromper | `q` ou `Ctrl+C` | criar `PARAR` | termina o passo atual, salva e gera figuras e métricas parciais |
+| Abortar | `Ctrl+C` duas vezes | — | sai na hora, mantendo o último checkpoint |
 
-As teclas funcionam sem Enter (Linux, macOS e Windows) quando o script roda num terminal
-interativo. Os arquivos servem para simulações em segundo plano, por ssh, no Codespaces ou no
-GitHub Actions, por exemplo `touch results/PAUSAR` e depois `rm results/PAUSAR`; no PowerShell,
-`ni results\PARAR`. Eles valem para todas as simulações que gravam na mesma pasta.
-`SALVAR` e `PARAR` são apagados ao serem atendidos, e os que sobram de uma execução
-anterior são removidos quando o script começa.
+Um checkpoint é gravado a cada `--checkpoint S` segundos (padrão 300). Para continuar de onde
+parou, rode o mesmo comando com `--resume`: o resultado é idêntico ao de uma rodada sem
+interrupção (verificado em `tests/test_controle.py` e `tests/test_solver2d.py`). Os arquivos de
+comando servem para rodadas em segundo plano: `touch results/PAUSAR` (PowerShell:
+`ni results\PAUSAR`).
 
-Além disso, um checkpoint é gravado a cada `--checkpoint S` segundos (padrão 300). Para
-continuar de onde parou, rode o mesmo comando com `--resume`: os casos já convergidos
-são reaproveitados, o interrompido continua do checkpoint e o histórico de resíduos segue
-contínuo. Retomar dá o mesmo resultado de uma rodada sem interrupção (verificado em
-`tests/test_controle.py`).
+## Gerador de malha 2D e qualidade da malha
 
-```bash
-python python/cavity.py                 # ... q (ou Ctrl+C) no meio do Re = 400
-python python/cavity.py --resume        # Re = 100 reaproveitado, Re = 400 continua, depois Re = 1000
-```
+`python/mesh2d.py` gera malhas 2D **estruturadas** (quadriláteros, ou triângulos com
+`--triangular`) e **não-estruturadas** (triângulos) e, para cada malha, informa o número de nós
+e de elementos e as duas métricas de qualidade da aula de malha (slides 16 e 17), com as
+definições da ANSYS Fluent/Meshing:
 
-| Opção | Efeito |
-|---|---|
-| `--checkpoint S` | checkpoint a cada S segundos (0: só ao salvar/interromper) |
-| `--resume` | retoma dos checkpoints e reaproveita casos concluídos |
-| `--no-keys` | não lê o teclado |
-| `--control-dir D` | pasta vigiada pelos arquivos de comando (padrão: a de `--out`) |
+* **Qualidade ortogonal** (por célula, mínimo sobre as faces *i*):
+  OQ = min( **A**ᵢ·**f**ᵢ / (|**A**ᵢ||**f**ᵢ|), **A**ᵢ·**c**ᵢ / (|**A**ᵢ||**c**ᵢ|) ), em que **A**ᵢ é o vetor
+  área da face, **f**ᵢ vai do centroide da célula ao da face e **c**ᵢ vai do centroide da célula ao
+  da vizinha (ignorado nas faces de contorno). Com `--oq ansys`, os triângulos usam também
+  min(OQ, 1 − dissimetria), como a ANSYS faz em tetraedros.
+* **Dissimetria** (equiangular normalizada):
+  S = max( (θmax − θe)/(180 − θe), (θe − θmin)/θe ), com θe = 60° (triângulo) ou 90° (quadrilátero).
+  Em malhas com triângulos também se reporta a dissimetria por volume equilátero
+  (área do equilátero de mesmo circunraio).
 
-Versão web: `python -m http.server -d web 8000` e abra `http://localhost:8000/`
-(ou `?Re=1000&N=128&auto` para disparar direto). No Windows sem Python:
-`powershell -ExecutionPolicy Bypass -File web/serve.ps1` (porta 8765).
-
-## Formulação
-
-Equações em regime permanente, propriedades constantes:
-
-    ∇·u = 0
-    ρ ∇·(u u) = −∇p + μ ∇²u
-
-Integrando no volume de controle V com faces f (teorema de Gauss):
-
-    Σ_f F_f φ_f − Σ_f μ (∂φ/∂n)_f A_f = −∫_V ∂p/∂x_i dV ,   F_f = ρ (u·n)_f A_f
-
-* **Malha desencontrada** (Harlow & Welch, 1965): p no centro, componentes da velocidade
-  nas faces → sem oscilações tabuleiro-de-xadrez na pressão.
-* **Difusão**: diferenças centrais, 2ª ordem. Nas paredes, gradiente com distância Δ/2.
-* **Convecção**: upwind implícito + **correção diferida** para CDS
-  (Khosla & Rubin, 1974): `b ← b − γ Σ_f F_f (φ_f^CDS − φ_f^UDS)`. Com γ = 1 a solução
-  convergida é de 2ª ordem e a matriz continua diagonalmente dominante.
-* **Coeficientes** (upwind): `a_E = D_e + max(−F_e, 0)`, `a_W = D_w + max(F_w, 0)`, …,
-  `a_P = Σ a_nb + (F_e − F_w + F_n − F_s)`.
-* **Acoplamento p–v: SIMPLEC** (Van Doormaal & Raithby, 1984):
-  1. momento com p* (sub-relaxação α_u = 0,8): `(a_P/α) u* = Σ a_nb u*_nb + b + (1−α)(a_P/α) u⁰`
-  2. `d_e = A_e / (a_P/α − Σ a_nb)` (no SIMPLE seria `A_e / (a_P/α)`)
-  3. correção de pressão: `a_P p'_P = Σ a_nb p'_nb + b`, com `a_E = ρ d_e A_e` e
-     `b` = desbalanço de massa da célula
-  4. corrige `u = u* + d_e (p'_P − p'_E)`, `p = p* + α_p p'` (α_p = 1)
-* **Convergência**: resíduos L1 normalizados de momento e massa < 10⁻⁶.
-
-**Sistemas lineares.** Python 2D: solver esparso direto (SuperLU). JavaScript: TDMA
-linha-a-linha (ADI) no momento; Gradiente Conjugado com multigrid de correção aditiva
-(Hutchinson & Raithby, 1986) na pressão. Python 3D: BiCGSTAB no momento; CG com multigrid
-algébrico (`pyamg`) na pressão.
-
-### Fronteira imersa (3D)
-
-Geometrias não cartesianas entram por uma função *level set* φ(x, y, z), negativa no fluido:
-
-* as células com centro no fluido são marcadas como fluidas e a continuidade é imposta nelas
-  (faces fluido–sólido fechadas);
-* no momento, um vizinho sólido é substituído pela parede **real**, à distância θh obtida
-  interpolando φ (tipo Shortley–Weller): o termo difusivo vira `μA/(θh)` com velocidade nula
-  na parede. Isso mantém a 2ª ordem junto à parede curva, apesar da malha cartesiana.
-
-Contornos nas seis faces do domínio: `('dirichlet', (u, v, w))` para paredes e entradas,
-`('outlet',)` para saída (gradiente nulo + correção global de vazão; só em z+).
-
-## Validação 1 — cavidade com tampa deslizante (2D)
-
-Ghia, U., Ghia, K. N., Shin, C. T. *High-Re solutions for incompressible flow using the
-Navier–Stokes equations and a multigrid method.* J. Comput. Phys. 48 (1982) 387–411.
-
-Malha 128×128 volumes (Ghia: 129×129 nós):
-
-| Re   | ψ_min FVM | ψ_min Ghia | Δψ     | centro FVM (x, y) | centro Ghia (x, y) | erro máx. u / v  |
-|------|-----------|------------|--------|-------------------|--------------------|------------------|
-| 100  | −0,10337  | −0,10342   | 0,05 % | (0,6153; 0,7378)  | (0,6172; 0,7344)   | 0,0046 / 0,0087  |
-| 400  | −0,11343  | −0,11391   | 0,42 % | (0,5551; 0,6058)  | (0,5547; 0,6055)   | 0,0018 / 0,0048* |
-| 1000 | −0,11727  | −0,11793   | 0,56 % | (0,5309; 0,5657)  | (0,5313; 0,5625)   | 0,0031 / 0,0120  |
-
-Erros de u e v nos 17 pontos tabelados por Ghia. As versões Python e JavaScript dão os mesmos
-valores até a 4ª casa (métricas em `docs/resultados_cavidade_N128.json`).
-
-\* O valor de Ghia para Re = 400, v(x = 0,9063) = −0,23827, é apontado na literatura como erro
-tipográfico (quebra a suavidade do perfil). O FVM dá −0,3875 nesse ponto; incluindo-o, o erro
-máximo de v seria 0,149.
-
-As diferenças de ψ_min (< 0,6 %) são da ordem da incerteza do próprio Ghia: soluções
-espectrais (Botella & Peyret, 1998) dão ψ_min = −0,11894 em Re = 1000.
-
-<p align="center">
-  <img src="docs/figures/cavidade_Re1000_N128.png" width="700" alt="Cavidade Re = 1000">
-</p>
-
-Figuras de Re = 100 e 400 em [`docs/figures/`](docs/figures/).
-
-## Validação 2 — tubo circular (3D)
-
-Tubo de diâmetro D, Re = ρUD/μ = 100, perfil uniforme na entrada, L = 20 D, Δz = D/10.
-Referências: Hagen–Poiseuille (`w = 2U(1 − (2r/D)²)`, `f·Re = 64`) e comprimento de entrada
-de Durst, Ray, Ünsal & Bayoumi, *J. Fluids Eng.* 127 (2005) 1154:
-`L/D = [0,619^1,6 + (0,0567 Re)^1,6]^(1/1,6)` (= 5,77 em Re = 100).
-
-Perfil medido em z = 18 D; dp/dz ajustado em 14–19 D:
-
-| células no D | volumes | iter. | erro w_c | erro RMS perfil | f·Re  | erro f·Re | L/D entrada |
-|-------------:|--------:|------:|---------:|----------------:|------:|----------:|------------:|
-| 11 |  33 800 | 153 | −0,83 % | 0,42 % | 63,16 | −1,32 % | 6,15 |
-| 15 |  57 800 | 166 | −0,48 % | 0,24 % | 63,52 | −0,74 % | 5,97 |
-| 21 | 105 800 | 190 | −0,19 % | 0,10 % | 63,80 | −0,32 % | 5,88 |
-| 31 | 217 800 | 221 | −0,08 % | 0,04 % | 63,92 | −0,13 % | 5,82 |
-| ref. | | | 0 | | **64** | | **5,77** |
-
-* Ordem de convergência observada: **2,3** (perfil), **2,3** (f·Re), **2,4** (w_c).
-* Extrapolação de Richardson (21 e 31 células, p = 2): f·Re → 64,02 e L/D → 5,77.
-* Vazão conservada exatamente (Q/Q₀ = 1,0000) em todas as malhas.
-* O estudo de malha refina só a seção transversal; Δz = D/10 fixo também influencia L/D.
-
-## Validação 3 — cilindro circular, Re = 100 (2D transiente)
-
-**Malha O** gerada por `PolarGrid`: θ uniforme com NT divisões, r em progressão
-geométrica de R = D/2 até R_ext = 40 D, células quase quadradas (Δr / rΔθ = 0,7).
-
-<p align="center">
-  <img src="docs/figures/cilindro_malha_NT128.png" width="950" alt="Malha O em torno do cilindro">
-</p>
-
-**Condições de contorno** (`PolarNS.update_outer` e parede em `python/polar.py`):
-
-<p align="center">
-  <img src="docs/figures/cilindro_contornos.png" width="700" alt="Condições de contorno do cilindro">
-</p>
-
-**Solver** (`PolarNS`): equações em coordenadas polares com todos os termos de curvatura,
-malha desencontrada, passo fracionário com projeção incremental (divergência ~1e-14),
-Crank–Nicolson na difusão, Adams–Bashforth 2 + QUICK na convecção. Contorno externo:
-escoamento livre a montante, saída convectiva a jusante. dt fixo pelo CFL do escoamento
-potencial inicial (CFL ≈ 0,24 durante o desprendimento). Para disparar o desprendimento mais
-cedo, o cilindro gira brevemente no início (t < 2); as médias usam t = 75–150 (11 ciclos).
-Verificado antes contra a solução exata de Taylor–Couette (erro de 2ª ordem em u_θ e p).
-
-| malha (r × θ) | volumes | dt | Cd médio | amp. Cd | amp. Cl | St | tempo |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 128 × 128 | 16 384 | 0,0051 | 1,3385 | 0,0094 | 0,3226 | 0,1637 | 6 min |
-| 192 × 192 | 36 864 | 0,0033 | 1,3353 | 0,0095 | 0,3234 | 0,1641 | 24 min |
-| 256 × 256 | 65 536 | 0,0025 | 1,3336 | 0,0095 | 0,3234 | 0,1643 | 63 min |
-| Braza, Chassaing & Ha Minh (1986) | | | 1,364 | 0,015 | 0,25 | 0,160 | |
-| Liu, Zheng & Sung (1998) | | | 1,350 | 0,012 | 0,339 | 0,164 | |
-| Park, Kwon & Choi (1998) | | | 1,33 | — | 0,332 | 0,165 | |
-| Williamson (1988), experimental | | | | | | 0,164 | |
-
-* Os valores de referência são os que costumam ser tabelados em artigos de CFD para
-  Re = 100; **confira nas fontes originais** antes de citá-los.
-* Amplitude de Cl convergida (0,02 % entre as duas malhas finas); St com ordem observada 1,9
-  e valor extrapolado 0,1645; Cd médio converge devagar (ordem aparente 0,7; extrapolação
-  ≈ 1,326, pouco confiável) — o cálculo de forças na parede (pressão extrapolada, tensão
-  por parábola de 3 pontos) e o dt, que muda com a malha, provavelmente limitam a ordem.
-* Não foi feito estudo do tamanho do domínio (R_ext = 40 D fixo), que também afeta Cd.
-* **Cp médio na parede** (média em t ≥ 75, referência p∞ = pressão no contorno externo a
-  montante; gravado em `cp_parede.csv` na pasta do caso), malha 128 × 128: Cp = 1,061 na
-  estagnação, mínimo −1,129 a 83° da estagnação, −0,704 na base; o arrasto de pressão
-  (integral de Cp) é 0,987, ou 74 % do Cd médio.
-
-<p align="center">
-  <img src="docs/figures/cilindro_Re100_NT256.png" width="900" alt="Cilindro Re = 100: forças e vorticidade">
-</p>
-
-Emissão de vórtices (malha 128 × 128, 3 períodos a partir de t = 150;
-`python python/cylinder.py --NT 128 --resume --animate 3`):
-
-<p align="center">
-  <img src="docs/figures/cilindro_Re100_vortices.gif" width="800" alt="Animação da emissão de vórtices">
-</p>
-
-## Efeito do tamanho do domínio — malha O × domínio retangular
-
-Mesmo caso (Re = 100, mesmo esquema temporal), duas abordagens:
-
-* **Malha O** (`cylinder.py`): ajustada ao corpo, 128 × NR, contorno circular de raio R_ext;
-  entrada com o escoamento potencial em R_ext, saída convectiva.
-* **Domínio retangular** (`cylinder_rect.py`, `cartesian.py`): malha cartesiana esticada com
-  núcleo uniforme h = D/40, refino da esteira até 12 D; cilindro por **fronteira imersa**
-  (ghost-cell); entrada u = U uniforme, laterais com deslizamento livre, saída convectiva;
-  forças por balanço de quantidade de movimento num volume de controle. A malha perto do
-  cilindro é idêntica em todos os tamanhos de domínio.
-
-<p align="center">
-  <img src="docs/figures/cilindro_malha_retangular_M.png" width="950" alt="Malha cartesiana esticada">
-</p>
-
-| caso | volumes | Cd médio | amp. Cl | St |
-|---|---:|---:|---:|---:|
-| O, R_ext = 10 D | 11 264 | 1,3744 | 0,3450 | 0,1660 |
-| O, R_ext = 20 D | 13 824 | 1,3506 | 0,3269 | 0,1646 |
-| O, R_ext = 40 D | 16 384 | 1,3385 | 0,3226 | 0,1637 |
-| O, R_ext = 80 D | 18 944 | 1,3345 | 0,3206 | 0,1634 |
-| ret. P: [−10, 20] × [±10] D (bloqueio 5 %) | 81 892 | 1,3536 | 0,3257 | 0,1706 |
-| ret. M: [−20, 40] × [±20] D (2,5 %) | 103 716 | 1,3168 | 0,3167 | 0,1671 |
-| ret. G: [−40, 80] × [±40] D (1,25 %) | 137 676 | 1,3009 | 0,3106 | 0,1657 |
-| ret. M com h = D/30 (sensibilidade à malha) | 77 066 | 1,2863 | 0,3020 | 0,1679 |
-
-<p align="center">
-  <img src="docs/figures/comparacao_dominios.png" width="950" alt="Efeito do tamanho do domínio">
-</p>
-
-* Domínio pequeno superestima Cd, Cl e St nas duas abordagens (contorno a 10 D: Cd 3–4 %
-  acima do maior domínio).
-* A malha O é bem menos sensível: de 40 para 80 D, Cd muda 0,3 % e St 0,2 %. Provável
-  razão: a condição de entrada já é o escoamento potencial em torno do cilindro, enquanto o
-  retangular impõe velocidade uniforme e confina o escoamento entre paredes laterais.
-* No retangular, Cd varia aproximadamente na proporção do bloqueio D/2H (P→M: −0,037;
-  M→G: −0,016), comportamento típico de correção de bloqueio.
-* No maior domínio as abordagens ainda diferem (Cd −2,5 %, Cl −3 %, St +1,4 % no
-  retangular). Não é efeito de domínio: refinar o núcleo do retangular de D/30 para D/40
-  sobe Cd em 2,4 % e Cl em 4,9 % e baixa St em 0,5 %, sempre na direção da malha O. A
-  fronteira imersa (ordem ~1,4–1,8 no teste de Taylor–Couette) ainda não está convergida em
-  h = D/40; seria preciso h = D/60–D/80 (cerca de 2,5–6 h por caso neste código).
-* Custo: o retangular usa 5–7× mais volumes que a malha O, mas resolve a esteira com
-  nitidez até ~12 D (figura abaixo); a malha O é mais precisa e barata para as forças.
-
-<p align="center">
-  <img src="docs/figures/cilindro_ret_G.png" width="900" alt="Cilindro em domínio retangular">
-</p>
-
-## Cilindro em malha uniforme com fronteira imersa de fração volumétrica
-
-`python/cylinder2d.py` é uma terceira abordagem do mesmo problema, mais simples e pensada
-para ensino (usada no trabalho de disciplina do
-[panel_method](https://github.com/lucianonoleto79/panel_method), pasta `trabalho_cilindro/`,
-junto com o Cordel e o método dos painéis):
-
-* **passo fracionado** (projeção incremental) em malha MAC **uniforme**; convecção QUICK
-  (ou central) e difusão explícitas com **Adams–Bashforth 2**;
-* Δt = min(0,4 h/1,6; 0,1 h²/ν): CFL e limite de estabilidade da difusão explícita com AB2
-  em 2D (ν Δt/h² ≤ 1/8);
-* Poisson resolvido exatamente: **DCT-II em y** + sistema tridiagonal em x por modo;
-* cilindro por **fronteira imersa de fração volumétrica** (Kajishima et al., 2001):
-  u ← (1 − α) u, com α a fração sólida do volume de cada componente; a força sobre o corpo é
-  a soma do forçamento;
-* domínio [−6, 16] × [−7, 7] D (bloqueio D/H = 7 %): entrada u = 1, laterais com
-  deslizamento livre, saída convectiva; perturbação inicial assimétrica (a mesma do Cordel);
-* médias em t ≥ tmax/2; St pela FFT de Cl, **não definido** (—) se a amplitude de Cl for
-  menor que 0,02 (esteira estacionária); Cp médio na parede em `cp_parede.csv`.
-
-**Re = 100, t = 200 — estudo de malha** ([`results/estudo_cilindro_mac_Re100/`](results/estudo_cilindro_mac_Re100/)):
-
-| h | volumes | Cd médio | Cl′ RMS | St | Lw/D | Cp estag. | Cp mín. (ângulo) | tempo |
-|---|--------:|---------:|--------:|---:|-----:|----------:|-----------------:|------:|
-| D/12,5 |  48 125 | 1,456 | 0,244 | 0,1725 | 1,72 | 1,203 | −1,300 (76°) | 5 min |
-| D/20   | 123 200 | 1,398 | 0,222 | 0,1762 | 1,25 | 1,178 | −1,287 (76°) | 32 min |
-| D/25   | 192 500 | 1,451 | 0,258 | 0,1749 | 1,63 | 1,218 | −1,226 (84°) | 1,8 h |
-| malha O, 256 × 256 (acima) | 65 536 | 1,334 | 0,23 | 0,1643 | | | | |
-
-Ângulos a partir do ponto de estagnação.
-
-* St é estável na malha (0,175 ± 0,002); Cd, Cl′ e Lw **não convergem monotonicamente**: a
-  fronteira imersa representa o círculo por frações de célula, e cada malha "vê" um contorno
-  em escada ligeiramente diferente.
-* Cd e St ficam 7–9 % acima da malha O: bloqueio de 7 % (no domínio retangular acima, 5 % de
-  bloqueio já sobe St para 0,171) somado à camada limite pouco resolvida em malha uniforme.
-
-**Re = 40, h = D/25, t = 100** (esteira estacionária): Cd = 1,695, Cl′ ≈ 3·10⁻⁴ (St não
-definido), **Lw/D = 2,24** (literatura: 2,2–2,3; Cd = 1,5–1,6).
-
-<p align="center">
-  <img src="results/cilindro_mac_Re100_h0.04/04_resultados.png" width="800" alt="Cilindro em malha uniforme, Re = 100">
-</p>
-
-## Lago Paranoá — dispersão de um poluente (caso do Cordel, ilustrativo)
-
-`python/paranoa.py` resolve o caso `paranoa` do
-[Cordel](https://github.com/lucianonoleto79/cordel) (`casos/paranoa.py`) com volumes finitos:
-o mesmo contorno do OpenStreetMap (`python/dados/paranoa_contorno.json`, © OpenStreetMap
-contributors, ODbL), as mesmas vazões dos cinco afluentes (8,5 m³/s na barragem), H = 12 m,
-ν = κ = 0,1 m²/s e C/C0 = 1 na foz do Riacho Fundo. O lago é rasterizado numa malha cartesiana
-uniforme (células cujo centro está dentro do contorno, margem em escada); as entradas e a saída
-são velocidades normais prescritas nas faces de contorno junto às fozes e à barragem. Mesma
-família numérica dos outros solvers (malha desencontrada, AB2 + Crank–Nicolson, projeção
-incremental com Poisson fatorado uma vez); o escalar é explícito, com limitador TVD de van Leer.
+| classe | qualidade ortogonal | dissimetria |
+|---|---|---|
+| Excelente | 0,95–1 | 0–0,25 |
+| Muito bom | 0,70–0,95 | 0,25–0,50 |
+| Bom | 0,20–0,69 | 0,50–0,80 |
+| Aceitável | 0,15–0,20 | 0,80–0,94 |
+| Ruim | 0,001–0,14 | 0,95–0,97 |
+| Inaceitável | 0–0,001 | 0,98–1 |
 
 ```bash
-python python/paranoa.py --dias 7                 # 1 semana, h = 80 m, Δt = 1800 s (~3 s)
-python python/paranoa.py --apenas-malha           # só domínio e malha
+python python/mesh2d.py estruturada --nx 40 --ny 20 --gy 1.1        # retângulo (estiramento em y)
+python python/mesh2d.py estruturada --dominio rampa --nx 60 --ny 20  # canal com lombada (interpolação transfinita)
+python python/mesh2d.py ogrid --nr 40 --nt 128                       # malha O em volta do cilindro
+python python/mesh2d.py nao-estruturada --dominio cilindro --h 0.1   # triângulos (Delaunay + suavização)
+python python/mesh2d.py nao-estruturada --dominio poligono --poligono contorno.json --h 0.05
 ```
 
-Em 7 dias (336 passos, 3 s): C/C0 média no lago 0,0056, 0,0020 na sonda do braço do Riacho
-Fundo, vazão na barragem 8,50 m³/s e massa do poluente conservada a 4×10⁻¹⁶. **Parâmetros
-ilustrativos, não calibrados** (sem vento, Coriolis, atrito, batimetria nem estratificação);
-não foi feito estudo de malha.
-Em 365 dias (`--dias 365`; 17 520 passos, 2 min 52 s): C/C0 = 1,0 no braço do Riacho Fundo,
-0,220 no Braço Sul, 0,128 no corpo central, 0,024 na barragem e 0 no Braço Norte, praticamente
-iguais aos do Cordel; massa conservada a 2×10⁻¹⁶ (pasta [`results/paranoa_365d_h80/`](results/paranoa_365d_h80/)).
-A comparação de 1 ano com o Cordel e a água rasa está em
-[`results/estudo_comparacao_paranoa_365d/`](results/estudo_comparacao_paranoa_365d/), e o enunciado do
-trabalho de disciplina, em `trabalho/enunciado.pdf` do
-[Cordel](https://github.com/lucianonoleto79/cordel/blob/main/trabalho/enunciado.pdf). A comparação com o Cordel e com o modelo de água rasa
-([paranoa_agua_rasa](https://github.com/lucianonoleto79/paranoa_agua_rasa)), com sugestões de
-tópicos para um trabalho de disciplina, está em
-[`results/estudo_comparacao_paranoa/`](results/estudo_comparacao_paranoa/) (cópia do relatório do
-Cordel, `resultados/comparacao_paranoa/`).
+O relatório sai no terminal (nós, elementos, mínimo/média/máximo das métricas e quantas células
+caem em cada faixa) e em `results/malha_<nome>/`: `02_malha.png`, `qualidade.png` (malha
+colorida por OQ e por dissimetria e histogramas por faixa), `malha.json` e `malha.npz`.
 
 <p align="center">
-  <img src="results/paranoa_7d_h80/04_resultados.png" width="900" alt="Poluente no Lago Paranoá (FVM, 7 dias)">
+  <img src="docs/figures/malha_qualidade.png" width="900" alt="Qualidade de uma malha não-estruturada em volta de um cilindro">
 </p>
+
+## Resultados anteriores (código em `legado/`)
+
+Antes do solver único, cada caso tinha seu próprio solver (hoje em [`legado/`](legado/), para
+reproduzir use o commit `755732e`). Os resultados deles continuam em `results/` e na tabela
+acima, sem alteração:
+
+| Caso | Solver antigo | Principais resultados | Pastas |
+|---|---|---|---|
+| Cavidade, 128 × 128 | SIMPLEC (`cavity.py`) e JavaScript (`web/`) | ψ_min com erro de 0,05 / 0,42 / 0,56 % (Re = 100 / 400 / 1000) | `cavidade_Re*_N128` |
+| Cilindro, Re = 100, malha O | coordenadas polares (`polar.py`) | NT = 256, R_ext = 40 D: Cd = 1,334, St = 0,1643 | `cilindro_O_*`, `estudo_cilindro_O_Re100` |
+| Cilindro, domínio retangular esticado | fronteira imersa ghost-cell (`cartesian.py`) | efeito do tamanho do domínio (P, M, G) | `cilindro_ret_*`, `estudo_dominio_cilindro_Re100` |
+| Cilindro, malha uniforme | fração de volume, AB2 explícito (`cylinder2d.py`) | h = D/25: Cd = 1,451, St = 0,1749; Re = 40: Lw/D = 2,24 | `cilindro_mac_*`, `estudo_cilindro_mac_Re100` |
+| Lago Paranoá | `paranoa.py` | 7 d: C média 0,0056; 365 d: 0,1758 | `paranoa_*`, `estudo_comparacao_paranoa*` |
+| Tubo circular 3D, Re = 100 (retirado) | SIMPLEC 3D (`fvm3d.py`, `pipe.py`) | f·Re = 63,80 (erro −0,32 %) com 21 células no D | `tubo_Re100_*`, `estudo_malha_tubo_Re100` |
 
 ## Limitações
 
-* SIMPLEC (cavidade, tubo): regime permanente, propriedades constantes, malha uniforme.
-* Domínio retangular: fronteira imersa ainda não convergida em h = D/40 (Cd ~2–4 % abaixo
-  da malha O); estudo de refinamento só com dois níveis (D/30, D/40).
-* Cilindro: malha O específica para corpo circular; a malha engrossa longe do corpo, o que
-  difunde os vórtices da esteira (x > 10 D) sem afetar as forças no cilindro.
-* Malha uniforme (`cylinder2d.py`): o refino junto à parede custa no domínio todo; a
-  fronteira imersa de fração volumétrica é de 1ª ordem na parede (Cd ~8 % acima da malha O
-  em D/25); a difusão explícita limita Δt em Re baixo.
-* No 3D, saída apenas na face z+; validado só no tubo circular.
-* A versão JavaScript resolve apenas a cavidade 2D.
+* Só 2D, incompressível, propriedades constantes e malha cartesiana **uniforme**: o refino
+  junto a uma parede custa no domínio todo.
+* Corpos e margens curvos entram por fração de volume (cilindro) ou em "escada" (lago): a
+  representação da parede é de 1ª ordem, e as métricas de qualidade da malha (sempre ideais em
+  malha uniforme) não captam esse erro.
+* Convecção explícita: Δt limitado pelo CFL (difusão implícita, sem limite de Δt viscoso).
+* O lago é ilustrativo: parâmetros não calibrados; sem vento, Coriolis, atrito de fundo,
+  batimetria nem estratificação.
